@@ -5,9 +5,10 @@ extends EditorScript
 
 const LADO := 512
 const PASTA := "res://terrain"
-const PLANALTO := Vector2(0, -80)
-const RAIO := 22.0
-const ALTURA := 9.0
+const PLANALTO := Vector2(0, -100)
+const RAIO := 30.0
+const RAIO_CASA := 18.0
+const ALTURA := 7.0
 
 func _run():
 	construir(get_scene())
@@ -16,33 +17,27 @@ func caminho_x(z: float) -> float:
 	return sin(z * 0.08) * 5.0 * smoothstep(0.0, 15.0, -z)
 
 func caminho_y(z: float) -> float:
-	return ALTURA * smoothstep(10.0, 62.0, -z)
+	return ALTURA * smoothstep(12.0, 68.0, -z)
 
 func altura(x: float, z: float, ruido: FastNoiseLite) -> float:
-	var h := ruido.get_noise_2d(x, z) * 4.0 + 1.0
+	var h := ruido.get_noise_2d(x, z) * 1.2 + 0.3
+	# o terreno sobe suavemente com o caminho, para não ficar uma crista
+	h += caminho_y(z) * 0.55
 	# colinas grandes a fechar o mapa
-	h += smoothstep(70.0, 140.0, Vector2(x, z + 40).length()) * 18.0
+	h += smoothstep(70.0, 140.0, Vector2(x, z + 40).length()) * 8.0
 	# zona plana onde o jogador começa
 	h = lerpf(h, 0.0, 1.0 - smoothstep(5.0, 18.0, Vector2(x, z).length()))
 	# planalto redondo
 	var d := Vector2(x, z).distance_to(PLANALTO)
-	h = lerpf(h, ALTURA, 1.0 - smoothstep(RAIO, RAIO + 10.0, d))
+	h = lerpf(h, ALTURA, 1.0 - smoothstep(RAIO, RAIO + 16.0, d))
 	# rampa do caminho
 	if z <= 0.0 and z >= PLANALTO.y:
 		var dx := absf(x - caminho_x(z))
-		h = lerpf(h, caminho_y(z), 1.0 - smoothstep(2.5, 9.0, dx))
+		h = lerpf(h, caminho_y(z), 1.0 - smoothstep(2.5, 18.0, dx))
 	return h
 
-func construir(raiz: Node):
-	var terreno = raiz.get_node_or_null("Terrain3D")
-	if terreno == null:
-		push_error("Abre a cena PlanX: falta o nó Terrain3D.")
-		return
-	if FileAccess.file_exists(PASTA + "/assets.tres"):
-		push_warning("O terreno já existe. Para o refazer: fecha o Godot, apaga a pasta terrain e repõe a PlanX.tscn do último commit.")
-		return
+func preparar(terreno):
 	DirAccess.make_dir_recursive_absolute(PASTA)
-	terreno.visible = true
 	terreno.data_directory = PASTA
 
 	# Uma textura branca lisa: as cores vêm do mapa de cor (estilo simples)
@@ -64,9 +59,21 @@ func construir(raiz: Node):
 	terreno.material.show_checkered = false
 	ResourceSaver.save(terreno.assets, PASTA + "/assets.tres", ResourceSaver.FLAG_CHANGE_PATH)
 
+func construir(raiz: Node):
+	var terreno = raiz.get_node_or_null("Terrain3D")
+	if terreno == null:
+		push_error("Abre a cena PlanX: falta o nó Terrain3D.")
+		return
+	terreno.visible = true
+	if terreno.data_directory != PASTA:
+		if FileAccess.file_exists(PASTA + "/assets.tres"):
+			push_warning("Há uma pasta terrain antiga. Fecha o Godot, apaga-a e tenta de novo.")
+			return
+		preparar(terreno)
+
 	var ruido := FastNoiseLite.new()
 	ruido.seed = 7
-	ruido.frequency = 0.025
+	ruido.frequency = 0.018
 	var alturas := Image.create(LADO, LADO, false, Image.FORMAT_RF)
 	var cores := Image.create(LADO, LADO, false, Image.FORMAT_RGBA8)
 	var relva := Color("2f4a3c")
@@ -103,8 +110,8 @@ func construir(raiz: Node):
 		var sorte := RandomNumberGenerator.new()
 		sorte.seed = 3
 		var z := -1.0
-		while z > PLANALTO.y + 12.0:
-			for lado in [-0.55, 0.55]:
+		while z > PLANALTO.y + RAIO_CASA + 1.0:
+			for lado in [-0.5 if sorte.randf() < 0.5 else 0.5]:
 				var pedra := CSGCylinder3D.new()
 				pedra.radius = sorte.randf_range(0.35, 0.55)
 				pedra.height = 0.16
@@ -115,30 +122,76 @@ func construir(raiz: Node):
 				pedra.rotation.y = sorte.randf() * TAU
 				pedras.add_child(pedra)
 				pedra.owner = raiz
-			z -= 0.95
+			z -= 2.4
 
-	# Planetário provisório (cilindro + cúpula)
-	if raiz.get_node_or_null("Planetario") == null:
-		var casa := Node3D.new()
-		casa.name = "Planetario"
-		casa.position = Vector3(PLANALTO.x, ALTURA, PLANALTO.y)
-		raiz.add_child(casa)
-		casa.owner = raiz
-		var parede := CSGCylinder3D.new()
-		parede.radius = 9.0
-		parede.height = 6.0
-		parede.sides = 16
-		parede.position.y = 3.0
-		parede.use_collision = true
-		var cupula := CSGSphere3D.new()
-		cupula.radius = 9.0
-		cupula.radial_segments = 16
-		cupula.rings = 8
-		cupula.position.y = 6.0
-		var roxo := StandardMaterial3D.new()
-		roxo.albedo_color = Color("3b2d55")
-		for peca in [parede, cupula]:
-			peca.material = roxo
-			casa.add_child(peca)
-			peca.owner = raiz
+	# Planetário provisório e postes: apaga os antigos e volta a criar
+	for nome in ["Planetario", "Postes"]:
+		var antigo = raiz.get_node_or_null(nome)
+		if antigo:
+			raiz.remove_child(antigo)
+			antigo.queue_free()
+
+	var casa := Node3D.new()
+	casa.name = "Planetario"
+	casa.position = Vector3(PLANALTO.x, ALTURA, PLANALTO.y)
+	juntar(raiz, raiz, casa)
+	var roxo := material_liso("3b2d55")
+	var parede := CSGCylinder3D.new()
+	parede.radius = RAIO_CASA
+	parede.height = 10.0
+	parede.sides = 24
+	parede.position.y = 5.0
+	parede.use_collision = true
+	parede.material = roxo
+	juntar(raiz, casa, parede)
+	var cupula := CSGSphere3D.new()
+	cupula.radius = RAIO_CASA
+	cupula.radial_segments = 24
+	cupula.rings = 12
+	cupula.position.y = 10.0
+	cupula.material = roxo
+	juntar(raiz, casa, cupula)
+
+	var postes := Node3D.new()
+	postes.name = "Postes"
+	juntar(raiz, raiz, postes)
+	var madeira := material_liso("2b2030")
+	var brilho := material_liso("ff9b4a")
+	brilho.emission_enabled = true
+	brilho.emission = Color("ff9b4a")
+	brilho.emission_energy_multiplier = 3.0
+	for i in 7:
+		var z := -4.0 - i * 11.0
+		var lado := -2.2 if i % 2 == 0 else 2.2
+		var poste := Node3D.new()
+		poste.name = "Poste%d" % (i + 1)
+		poste.position = Vector3(caminho_x(z) + lado, altura(caminho_x(z) + lado, z, ruido), z)
+		juntar(raiz, postes, poste)
+		var pau := CSGCylinder3D.new()
+		pau.radius = 0.08
+		pau.height = 3.0
+		pau.position.y = 1.4
+		pau.material = madeira
+		pau.use_collision = true
+		juntar(raiz, poste, pau)
+		var lanterna := CSGBox3D.new()
+		lanterna.size = Vector3(0.3, 0.4, 0.3)
+		lanterna.position.y = 3.1
+		lanterna.material = brilho
+		juntar(raiz, poste, lanterna)
+		var luz := OmniLight3D.new()
+		luz.position.y = 3.1
+		luz.light_color = Color("ff9b4a")
+		luz.light_energy = 2.5
+		luz.omni_range = 8.0
+		juntar(raiz, poste, luz)
 	print("Terreno criado. Guarda a cena com Ctrl+S.")
+
+func juntar(raiz: Node, pai: Node, filho: Node):
+	pai.add_child(filho, true)
+	filho.owner = raiz
+
+func material_liso(cor: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(cor)
+	return m

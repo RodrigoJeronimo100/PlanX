@@ -4,13 +4,14 @@ extends EditorScript
 # Abre a cena PlanX e corre com File > Run. Pode correr várias vezes.
 # Não mexe no terreno. Modelos (.glb ou .gltf) em res://natureza
 
-const PASTA_MODELOS := "res://natureza"
+const PASTAS_MODELOS := ["res://nature", "res://natureza"]
 const PLANETARIO := Vector2(0, -100)
 const RAIO_CASA := 18.0
 
 var raiz: Node
 var terreno
 var sorte := RandomNumberGenerator.new()
+var materiais := {}
 
 func _run():
 	decorar(get_scene())
@@ -66,10 +67,10 @@ func rugosidade():
 	for y in 256:
 		for x in 256:
 			var v: float = base.get_pixel(x, y).r
-			var tom := 0.6 + v * 0.55 + sorte.randf_range(-0.08, 0.08)
+			var tom := 0.83 + v * 0.22 + sorte.randf_range(-0.03, 0.03)
 			cor.set_pixel(x, y, Color(tom, tom, tom, v))
 			relevo.set_pixel(x, y, Color(v, v, v, 1))
-	relevo.bump_map_to_normal_map(5.0)
+	relevo.bump_map_to_normal_map(1.5)
 	for y in 256:
 		for x in 256:
 			var n := relevo.get_pixel(x, y)
@@ -92,22 +93,25 @@ func rugosidade():
 
 # ---------- Calçada ----------
 func forma_de_pedra(mat: Material) -> ArrayMesh:
-	# um polígono irregular, diferente de cada vez
-	var lados := sorte.randi_range(5, 8)
+	# contorno irregular, com o topo gasto e torto
+	var lados := sorte.randi_range(7, 10)
 	var baixo := []
 	var cima := []
 	for i in lados:
-		var a := TAU * (i + sorte.randf_range(-0.3, 0.3)) / lados
-		var r := sorte.randf_range(0.7, 1.2)
+		var a := TAU * (i + sorte.randf_range(-0.35, 0.35)) / lados
+		var r := sorte.randf_range(0.65, 1.2)
+		if sorte.randf() < 0.15:
+			r *= 0.7 # lasca
 		var p := Vector3(cos(a) * r, 0, sin(a) * r)
 		baixo.append(p + Vector3(0, -0.5, 0))
-		cima.append(p * sorte.randf_range(0.7, 0.88) + Vector3(0, sorte.randf_range(0.35, 0.65), 0))
+		cima.append(p * sorte.randf_range(0.75, 0.92) + Vector3(0, sorte.randf_range(0.3, 0.5), 0))
+	var meio := Vector3(sorte.randf_range(-0.25, 0.25), sorte.randf_range(0.4, 0.55), sorte.randf_range(-0.25, 0.25))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	for i in lados:
 		var j := (i + 1) % lados
-		for v in [Vector3(0, 0.55, 0), cima[i], cima[j], baixo[i], baixo[j], cima[j], baixo[i], cima[j], cima[i]]:
+		for v in [meio, cima[i], cima[j], baixo[i], baixo[j], cima[j], baixo[i], cima[j], cima[i]]:
 			st.add_vertex(v)
 	st.generate_normals()
 	var malha := st.commit()
@@ -127,21 +131,24 @@ func calcada():
 	var fila := 0
 	var fim := PLANETARIO.y + RAIO_CASA + 0.3
 	while z > fim:
-		var x := -1.05 + sorte.randf_range(-0.12, 0.12)
+		var x := -1.0 + sorte.randf_range(-0.2, 0.2)
 		while x < 1.1:
-			var largura := sorte.randf_range(0.11, 0.22)
+			var largura := sorte.randf_range(0.11, 0.23)
+			if sorte.randf() < 0.18: # falta uma pedra
+				x += largura * 2.0
+				continue
 			var px := caminho_x(z) + x + largura
-			var pz := z + sorte.randf_range(-0.08, 0.08)
+			var pz := z + sorte.randf_range(-0.12, 0.12)
 			var cima: Vector3 = terreno.data.get_normal(Vector3(px, 0, pz))
 			if is_nan(cima.x):
 				cima = Vector3.UP
 			var base := Basis(Quaternion(Vector3.UP, cima.normalized()))
 			base = base * Basis(Vector3.UP, sorte.randf_range(-0.6, 0.6))
-			base = base * Basis.from_scale(Vector3(largura, sorte.randf_range(0.07, 0.11), sorte.randf_range(0.12, 0.19)))
+			base = base * Basis.from_scale(Vector3(largura, sorte.randf_range(0.03, 0.05), sorte.randf_range(0.13, 0.22)))
 			var cor := Color("6b6078").lerp(Color("453d55"), sorte.randf())
-			listas[sorte.randi() % 8].append([Transform3D(base, Vector3(px, chao(px, pz) + 0.01, pz)), cor])
-			x += largura * 2.0 + 0.02
-		z -= 0.3
+			listas[sorte.randi() % 8].append([Transform3D(base, Vector3(px, chao(px, pz) + 0.012, pz)), cor])
+			x += largura * 2.0 + sorte.randf_range(0.08, 0.2)
+		z -= 0.46
 		fila += 1
 
 	for f in 8:
@@ -343,18 +350,38 @@ func espalhar(pai: Node, modelos: Array, quantos: int, perto: float, longe: floa
 		no.scale *= escala
 		no.position.y -= caixa.position.y * escala
 		juntar(suporte, no)
+		raiz.set_editable_instance(no, true)
+		sem_metal(no)
 		if solido:
 			colisao(suporte, 0.3, 2.0)
 		feitos += 1
 
+# os modelos vêm "metálicos" e ficam quase pretos: usa cópias foscas
+func sem_metal(no: Node):
+	if no is MeshInstance3D and no.mesh:
+		for i in no.mesh.get_surface_count():
+			var original = no.mesh.surface_get_material(i)
+			if original is BaseMaterial3D:
+				var nome: String = original.resource_name
+				if not materiais.has(nome):
+					var copia: BaseMaterial3D = original.duplicate()
+					copia.metallic = 0.0
+					copia.albedo_color = original.albedo_color.darkened(0.2)
+					materiais[nome] = copia
+				no.set_surface_override_material(i, materiais[nome])
+	for filho in no.get_children():
+		sem_metal(filho)
+
 func vegetacao():
 	var todos := []
-	procurar(PASTA_MODELOS, todos)
+	for pasta in PASTAS_MODELOS:
+		if DirAccess.dir_exists_absolute(pasta):
+			procurar(pasta, todos)
 	if todos.is_empty():
-		push_warning("Sem modelos em res://natureza: fiz só a calçada e os candeeiros.")
+		push_warning("Sem modelos em res://nature: fiz só a calçada e os candeeiros.")
 		return
 	var pai := grupo("Vegetacao")
-	var excluir := ["palm", "cactus", "ground", "path", "cliff"]
+	var excluir := ["palm", "cactus", "ground", "path", "cliff", "platform", "fall", "flower_red"]
 	var arvores := filtrar(todos, ["tree", "pine"], excluir + ["stump", "log", "pineapple"])
 	var arbustos := filtrar(todos, ["bush", "shrub", "fern"], excluir)
 	var relva := filtrar(todos, ["grass", "flower"], excluir)

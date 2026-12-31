@@ -1,5 +1,12 @@
 extends CharacterBody3D
 
+const ANDAR := 4.0
+const CORRER := 5.0
+const ALTURA_OLHOS := 0.7
+
+var passo := 0.0
+var balanco := 0.0
+
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -14,9 +21,20 @@ func _unhandled_input(event):
 func _physics_process(delta):
 	var dir = Input.get_vector("left", "right", "forward", "back")
 	var mov = transform.basis * Vector3(dir.x, 0, dir.y)
-	var vel = 5.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.0
-	velocity.x = mov.x * vel
-	velocity.z = mov.z * vel
+	var vel = CORRER if Input.is_physical_key_pressed(KEY_SHIFT) else ANDAR
+	# arranca e trava com um pouco de peso
+	velocity.x = move_toward(velocity.x, mov.x * vel, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, mov.z * vel, 25.0 * delta)
 	velocity += get_gravity() * delta
 	move_and_slide()
-	
+	balancar(delta)
+
+# balanço da cabeça ao ritmo dos passos
+func balancar(delta):
+	var rapidez = Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	var a_andar = is_on_floor() and rapidez > 0.3
+	balanco = move_toward(balanco, 1.0 if a_andar else 0.0, delta * 5.0)
+	if a_andar:
+		passo += delta * rapidez * 1.5
+	$Camera3D.position.y = ALTURA_OLHOS + sin(passo * 2.0) * 0.045 * balanco
+	$Camera3D.position.x = cos(passo) * 0.03 * balanco

@@ -1,7 +1,7 @@
 @tool
 extends EditorScript
 
-# Abre a cena PlanX e corre com Ficheiro > Executar (Ctrl+Shift+X).
+
 
 const LADO := 512
 const PASTA := "res://terrain"

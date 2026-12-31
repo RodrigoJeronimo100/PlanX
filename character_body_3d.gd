@@ -14,8 +14,9 @@ func _unhandled_input(event):
 func _physics_process(delta):
 	var dir = Input.get_vector("left", "right", "forward", "back")
 	var mov = transform.basis * Vector3(dir.x, 0, dir.y)
-	velocity.x = mov.x * 4
-	velocity.z = mov.z * 4
+	var vel = 5.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.0
+	velocity.x = mov.x * vel
+	velocity.z = mov.z * vel
 	velocity += get_gravity() * delta
 	move_and_slide()
 	

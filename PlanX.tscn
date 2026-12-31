@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://c1hnehjix3gij"]
 
 [ext_resource type="Script" uid="uid://cxaxw165030ep" path="res://character_body_3d.gd" id="1_0cdyg"]
+[ext_resource type="Script" uid="uid://cou0b2tmsu6rl" path="res://atmosfera.gd" id="1_ckccs"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hk6ao"]
 albedo_color = Color(0.14117648, 0.21960784, 0.18431373, 1)
@@ -79,11 +80,12 @@ texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_
 albedo_color = Color(0.41960785, 0.3764706, 0.47058824, 1)
 
 [node name="Node3D" type="Node3D" unique_id=1458907262]
+script = ExtResource("1_ckccs")
 
 [node name="CSGBox3D" type="CSGBox3D" parent="." unique_id=263310001]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.198, -0.025, 0)
 use_collision = true
-size = Vector3(300, 0.05, 20)
+size = Vector3(40, 0.05, 80)
 material = SubResource("StandardMaterial3D_hk6ao")
 
 [node name="CharacterBody3D" type="CharacterBody3D" parent="." unique_id=1301087344]
@@ -106,6 +108,7 @@ visible = false
 metadata/_edit_lock_ = true
 
 [node name="Caminho" type="Node3D" parent="." unique_id=1118603969]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 0, 0)
 
 [node name="CSGCylinder3D" type="CSGCylinder3D" parent="Caminho" unique_id=1648332839]
 transform = Transform3D(-1.0948882, 0, 0.40673658, 0, 0.042991996, 0, -0.48747554, 0, -0.9135455, 0, 0.02, 0)

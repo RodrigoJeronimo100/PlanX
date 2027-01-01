@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 const ANDAR := 4.0
-const CORRER := 5.0
+const CORRER := 5.4 # +35%
 const ALTURA_OLHOS := 0.7
 
 var passo := 0.0
@@ -28,6 +28,9 @@ func _physics_process(delta):
 	velocity += get_gravity() * delta
 	move_and_slide()
 	balancar(delta)
+	# o campo de visão abre um pouco ao correr, para se sentir a velocidade
+	var rapidez = Vector2(velocity.x, velocity.z).length()
+	$Camera3D.fov = lerp($Camera3D.fov, 81.0 if rapidez > ANDAR + 0.3 else 75.0, delta * 6.0)
 
 # balanço da cabeça ao ritmo dos passos
 func balancar(delta):

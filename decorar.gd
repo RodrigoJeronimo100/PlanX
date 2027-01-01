@@ -440,11 +440,9 @@ func observatorio():
 		pilar.size = Vector3(0.45, 4.8, 0.45)
 		forma(casa, pilar, madeira, Vector3(sin(a), 0, cos(a)) * 7.12 + Vector3(0, 2.6, 0)).rotation.y = a
 		if i != 0:
-			var b := TAU * i / 10.0
-			var fora := Vector3(sin(b), 0, cos(b))
-			var aro := forma(casa, cilindro(0.75, 0.75, 0.2), latao, fora * 6.98 + Vector3(0, 3.0, 0))
-			aro.rotation = Vector3(PI / 2.0, b, 0)
-			forma(casa, cilindro(0.55, 0.55, 0.24), janela, fora * 7.0 + Vector3(0, 3.0, 0)).rotation = aro.rotation
+			janela_detalhada(casa, TAU * i / 10.0, blocos_mat, latao, madeira)
+	relevo_observatorio(casa)
+	enfeites(casa, blocos_mat, madeira, latao)
 
 	porta_de_madeira(casa, blocos_mat)
 	candeia(casa, Vector3(0, 4.4, 8.2), 2.0, 7.0)
@@ -561,20 +559,20 @@ func candeeiros():
 	vidro.emission_energy_multiplier = 1.3
 
 	# Haste com o gancho em arco e o caracol na ponta
-	var pontos := [Vector3(0, 0, 0), Vector3(0, 3.3, 0)]
+	var pontos := [Vector3(0, 0, 0), Vector3(0, 4.5, 0)]
 	for i in range(1, 17):
 		var a := PI * i / 16.0
-		pontos.append(Vector3(-0.38 + cos(a) * 0.38, 3.3 + sin(a) * 0.38, 0))
-	pontos.append(Vector3(-0.76, 3.15, 0))
+		pontos.append(Vector3(-0.38 + cos(a) * 0.38, 4.5 + sin(a) * 0.38, 0))
+	pontos.append(Vector3(-0.76, 4.35, 0))
 	for i in range(1, 13):
 		var a := PI + PI * 1.5 * i / 12.0
 		var r := 0.13 - 0.005 * i
-		pontos.append(Vector3(-0.76 + r + cos(a) * r, 3.15 + sin(a) * r, 0))
+		pontos.append(Vector3(-0.76 + r + cos(a) * r, 4.35 + sin(a) * r, 0))
 	var haste := tubo(pontos, 0.028, ferro)
-	var pe := tubo([Vector3(0, 0, 0), Vector3(0, 0.45, 0)], 0.075, ferro)
+	var pe := tubo([Vector3(0, 0, 0), Vector3(0, 0.7, 0)], 0.085, ferro)
 
 	# Lanterna de quatro lados, pendurada no gancho
-	var lanterna := Vector3(-0.76, 2.68, 0)
+	var lanterna := Vector3(-0.76, 3.88, 0)
 	var vidros := cone(0.24, 0.15, 0.42, vidro)
 	var barras := []
 	for k in 4:
@@ -613,10 +611,10 @@ func candeeiros():
 		peca(caixa, fio, Vector3.ZERO, false)
 		var luz := OmniLight3D.new()
 		luz.light_color = Color("ff9b4a")
-		luz.light_energy = 2.5
-		luz.omni_range = 8.0
+		luz.light_energy = 3.2
+		luz.omni_range = 10.0
 		juntar(caixa, luz)
-		colisao(poste, 0.08, 3.0)
+		colisao(poste, 0.08, 4.0)
 
 func colisao(pai: Node, raio: float, alt: float):
 	var corpo := StaticBody3D.new()
@@ -1140,3 +1138,148 @@ func flores():
 		no.multimesh = guardar(varias, "flores_%d" % f)
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		juntar(pai, no)
+
+# ---------- Relevo e pormenores do observatório ----------
+func varios_blocos(casa: Node3D, nome: String, malha: ArrayMesh, lista: Array):
+	var varias := MultiMesh.new()
+	varias.transform_format = MultiMesh.TRANSFORM_3D
+	varias.use_colors = true
+	varias.mesh = guardar(malha, nome + "_malha")
+	varias.instance_count = lista.size()
+	for i in lista.size():
+		varias.set_instance_transform(i, lista[i])
+		var t := sorte.randf_range(0.68, 1.0)
+		varias.set_instance_color(i, Color(t, t, t * 1.03))
+	var no := MultiMeshInstance3D.new()
+	no.name = nome
+	no.multimesh = guardar(varias, nome)
+	juntar(casa, no)
+
+func relevo_observatorio(casa: Node3D):
+	var pedra := pedra_sem_esticar("relevo", "6a618a")
+	pedra.vertex_color_use_as_albedo = true
+	var telha := pedra_sem_esticar("telhas", "4d4480")
+	telha.vertex_color_use_as_albedo = true
+
+	# paredes feitas de pedras salientes, deixando livres a porta e as janelas
+	var parede := []
+	for fila in 10:
+		var y := 0.85 + fila * 0.43
+		var a := fila * 0.07
+		var fim := a + TAU
+		while a < fim - 0.04:
+			var larg := minf(sorte.randf_range(0.6, 1.15), (fim - a) * 7.0)
+			var meio := a + larg / 14.0
+			a += larg / 7.0
+			var livre := not (absf(wrapf(meio, -PI, PI)) * 7.0 < 1.7 + larg / 2.0 and y < 4.15)
+			for i in range(1, 10):
+				if Vector2(wrapf(meio - TAU * i / 10.0, -PI, PI) * 7.0, y - 2.8).length() < 1.15 + larg * 0.35:
+					livre = false
+			if livre:
+				var base := Basis(Vector3.UP, meio).scaled_local(Vector3(larg - 0.05, 0.38, sorte.randf_range(0.2, 0.34)))
+				parede.append(Transform3D(base, Vector3(sin(meio) * 7.0, y, cos(meio) * 7.0)))
+	varios_blocos(casa, "PedrasParede", pedra_redonda(Vector3.ONE, pedra, 101), parede)
+
+	# telhas sobrepostas na cúpula
+	var telhas := []
+	for fila in 13:
+		var b := 0.04 + fila * 0.089
+		var raio := cos(b) * 7.12
+		if raio < 2.9:
+			break
+		var quantas := int(TAU * raio / 0.72)
+		for i in quantas:
+			var a := TAU * (i + 0.5 * (fila % 2)) / quantas
+			var normal := Vector3(sin(a) * cos(b) / 7.12, sin(b) / 4.62, cos(a) * cos(b) / 7.12).normalized()
+			var lado := Vector3(cos(a), 0, -sin(a))
+			var desce := lado.cross(normal).normalized()
+			if desce.y > 0:
+				desce = -desce
+				lado = -lado
+			var base := Basis(lado, normal, lado.cross(normal).normalized()) * Basis(Vector3.RIGHT, -0.16 * signf(lado.cross(normal).dot(desce)))
+			base = base.scaled_local(Vector3(TAU * raio / quantas - 0.03, 0.13, 0.62))
+			var p := Vector3(sin(a) * raio, 5.25 + sin(b) * 4.62, cos(a) * raio)
+			telhas.append(Transform3D(base, p + normal * 0.04))
+	varios_blocos(casa, "Telhas", pedra_redonda(Vector3.ONE, telha, 102), telhas)
+
+	# cornija com dentes
+	var cornija := []
+	for i in 56:
+		var a := TAU * i / 56.0
+		var fora := Vector3(sin(a), 0, cos(a))
+		cornija.append(Transform3D(Basis(Vector3.UP, a).scaled_local(Vector3(0.82, 0.3, 0.75)), fora * 7.3 + Vector3(0, 5.18, 0)))
+		cornija.append(Transform3D(Basis(Vector3.UP, a).scaled_local(Vector3(0.3, 0.28, 0.4)), fora * 7.2 + Vector3(0, 4.9, 0)))
+	varios_blocos(casa, "Cornija", pedra_redonda(Vector3.ONE, pedra, 103), cornija)
+
+func janela_detalhada(casa: Node3D, angulo: float, pedra: Material, latao: Material, madeira: Material):
+	var j := Node3D.new()
+	j.name = "Janela"
+	j.position = Vector3(sin(angulo) * 7.06, 2.8, cos(angulo) * 7.06)
+	j.rotation.y = angulo
+	juntar(casa, j)
+	forma(j, cilindro(0.74, 0.74, 0.1), brilhante("e8862c", 0.9), Vector3.ZERO).rotation.x = PI / 2.0
+	forma(j, cilindro(0.34, 0.34, 0.02), brilhante("ffd27a", 1.3), Vector3(0, 0, 0.06)).rotation.x = PI / 2.0
+	# caixilhos em raios
+	for i in 4:
+		caixa(j, Vector3(1.46, 0.055, 0.06), madeira, Vector3(0, 0, 0.09)).rotation.z = PI * i / 4.0
+	for aro in [[0.34, 0.4, 0.09, madeira], [0.68, 0.82, 0.12, latao]]:
+		var t := TorusMesh.new()
+		t.inner_radius = aro[0]
+		t.outer_radius = aro[1]
+		forma(j, t, aro[3], Vector3(0, 0, aro[2])).rotation.x = PI / 2.0
+	var aduela := guardar(pedra_redonda(Vector3(0.44, 0.3, 0.42), pedra, 104), "aduela_janela")
+	for i in 13:
+		var a := TAU * i / 13.0
+		forma(j, aduela, pedra, Vector3(cos(a) * 0.98, sin(a) * 0.98, 0.05)).rotation.z = a - PI / 2.0
+	forma(j, guardar(pedra_redonda(Vector3(1.9, 0.22, 0.62), pedra, 105), "peitoril"), pedra, Vector3(0, -1.2, 0.16))
+	candeia(j, Vector3(0, -0.2, 0.9), 0.7, 3.5)
+
+func enfeites(casa: Node3D, pedra: Material, madeira: Material, latao: Material):
+	# alpendre de duas águas por cima da porta
+	var telha := pedra_sem_esticar("telha_alpendre", "4d4480")
+	for lado in [-1.0, 1.0]:
+		var agua := forma(casa, guardar(pedra_redonda(Vector3(2.3, 0.16, 1.35), telha, 106), "agua"), telha, Vector3(lado * 1.0, 4.47, 7.65))
+		agua.rotation.z = -lado * 0.42
+		caixa(casa, Vector3(0.16, 0.16, 1.2), madeira, Vector3(lado * 1.95, 3.9, 7.55))
+		caixa(casa, Vector3(0.12, 0.12, 1.25), madeira, Vector3(lado * 1.95, 3.5, 7.45)).rotation.x = -0.75
+		# lanternas ao lado da porta
+		caixa(casa, Vector3(0.08, 0.08, 0.5), latao, Vector3(lado * 2.05, 2.75, 7.35))
+		caixa(casa, Vector3(0.24, 0.36, 0.24), brilhante("ff9a35", 1.6), Vector3(lado * 2.05, 2.5, 7.56))
+		forma(casa, cilindro(0.02, 0.24, 0.16, 4), latao, Vector3(lado * 2.05, 2.76, 7.56))
+		candeia(casa, Vector3(lado * 2.05, 2.5, 7.9), 0.9, 4.0)
+	forma(casa, tubo([Vector3(0, 4.9, 7.0), Vector3(0, 4.95, 8.35)], 0.09, madeira), madeira, Vector3.ZERO)
+
+	# remate no topo: haste com anéis de planetário
+	forma(casa, cilindro(0.05, 0.09, 2.0), latao, Vector3(0, 12.4, 0))
+	bola(casa, 0.28, brilhante("ffc45e", 1.5), Vector3(0, 13.4, 0))
+	for inclinado in [Vector3(0.5, 0, 0.2), Vector3(-0.35, 0, -0.9)]:
+		var anel := TorusMesh.new()
+		anel.inner_radius = 0.6
+		anel.outer_radius = 0.66
+		forma(casa, anel, latao, Vector3(0, 13.4, 0)).rotation = inclinado
+
+	# hera a trepar pela parede
+	var shader := Shader.new()
+	shader.code = SHADER_FOLHAS
+	var folhagem := ShaderMaterial.new()
+	folhagem.shader = shader
+	folhagem.set_shader_parameter("folhas", textura_folhas())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for pe in [0.75, 2.25, -1.25, -2.6]:
+		var a: float = pe
+		var y := 0.5
+		while y < 4.6:
+			copa(st, Vector3(sin(a) * 7.22, y, cos(a) * 7.22), sorte.randf_range(0.2, 0.42) * (1.1 - y / 9.0), Color("2f6f66"))
+			y += 0.28
+			a += sorte.randf_range(-0.04, 0.05)
+	var hera := st.commit()
+	hera.surface_set_material(0, folhagem)
+	forma(casa, guardar(hera, "hera"), folhagem, Vector3.ZERO, "Hera")
+
+	# gola onde o telescópio sai da cúpula
+	var gola := TorusMesh.new()
+	gola.inner_radius = 1.3
+	gola.outer_radius = 1.85
+	var g := forma(casa, gola, pedra, Vector3(5.5, 7.8, 0.85))
+	g.basis = Basis(Vector3.UP, -0.25) * Basis(Vector3.BACK, deg_to_rad(-52))

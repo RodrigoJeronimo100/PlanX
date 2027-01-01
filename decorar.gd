@@ -17,7 +17,7 @@ func _run():
 	decorar(get_scene())
 
 func caminho_x(z: float) -> float:
-	return sin(z * 0.08) * 5.0 * smoothstep(0.0, 15.0, -z)
+	return sin(z * 0.08) * 5.0 * smoothstep(0.0, 15.0, -z) * (1.0 - smoothstep(60.0, 85.0, -z))
 
 func chao(x: float, z: float) -> float:
 	var h: float = terreno.data.get_height(Vector3(x, 0, z))
@@ -32,6 +32,7 @@ func decorar(cena: Node):
 	sorte.seed = 11
 	DirAccess.make_dir_recursive_absolute("res://gerado")
 	rugosidade()
+	repintar()
 	calcada()
 	candeeiros()
 	vegetacao()
@@ -163,14 +164,13 @@ func slate(nome: String, filas: int, tom: String) -> StandardMaterial3D:
 func calcada():
 	var pai := grupo("Caminho")
 	var lajes := slate("lajes", 4, "776d93")
-	var borda := slate("borda", 8, "4e4668")
 	# perfil do caminho: [distância ao centro, altura]
 	var piso := []
+	piso.append([-1.32, -0.05])
 	for i in 9:
-		piso.append([-1.15 + i * 2.3 / 8.0, 0.05])
+		piso.append([-1.2 + i * 2.4 / 8.0, 0.05])
+	piso.append([1.32, -0.05])
 	var malha := fita(piso, lajes, null)
-	fita([[-1.45, -0.05], [-1.4, 0.12], [-1.18, 0.12], [-1.15, 0.03]], borda, malha)
-	fita([[1.15, 0.03], [1.18, 0.12], [1.4, 0.12], [1.45, -0.05]], borda, malha)
 	var no := MeshInstance3D.new()
 	no.name = "Lajes"
 	no.mesh = guardar(malha, "caminho")
@@ -181,7 +181,7 @@ func fita(perfil: Array, mat: Material, malha: ArrayMesh) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z := 0.0
 	var andado := 0.0
-	var fim := PLANETARIO.y + RAIO_CASA
+	var fim := PLANETARIO.y + 7.1
 	var antes := []
 	while z >= fim:
 		var frente := Vector2(caminho_x(z - 0.1) - caminho_x(z + 0.1), -0.2).normalized()
@@ -190,7 +190,8 @@ func fita(perfil: Array, mat: Material, malha: ArrayMesh) -> ArrayMesh:
 		for p in perfil:
 			var x: float = caminho_x(z) + lado.x * p[0]
 			var pz: float = z + lado.y * p[0]
-			agora.append([Vector3(x, chao(x, pz) + p[1], pz), Vector2(p[0] / 2.4, andado / 2.4)])
+			var soleira := 0.22 * smoothstep(PLANETARIO.y + 9.5, PLANETARIO.y + 8.0, pz)
+			agora.append([Vector3(x, chao(x, pz) + p[1] + soleira, pz), Vector2(p[0] / 2.4, andado / 2.4)])
 		if not antes.is_empty():
 			for i in perfil.size() - 1:
 				for v in [antes[i], agora[i], agora[i + 1], antes[i], agora[i + 1], antes[i + 1]]:
@@ -315,7 +316,7 @@ func observatorio():
 	var janela := brilhante("ff9a35", 1.4)
 	var vidro := brilhante("8fa8ff", 0.6)
 
-	forma(casa, cilindro(7.6, 7.9, 0.6), telha, Vector3(0, 0.3, 0))
+	forma(casa, cilindro(7.6, 7.9, 0.25), telha, Vector3(0, 0.125, 0))
 	forma(casa, cilindro(7.0, 7.0, 4.4), pedra, Vector3(0, 2.8, 0))
 	forma(casa, cilindro(7.4, 7.4, 0.35), metal, Vector3(0, 5.1, 0))
 	colisao(casa, 7.2, 5.0)
@@ -361,23 +362,8 @@ func observatorio():
 			aro.rotation = Vector3(PI / 2.0, b, 0)
 			forma(casa, cilindro(0.55, 0.55, 0.24), janela, fora * 7.0 + Vector3(0, 3.0, 0)).rotation = aro.rotation
 
-	# porta virada para o caminho; o nó "Porta" roda pela dobradiça
-	var moldura := BoxMesh.new()
-	moldura.size = Vector3(2.8, 3.4, 0.6)
-	forma(casa, moldura, metal, Vector3(0, 1.9, 6.85))
-	var porta := Node3D.new()
-	porta.name = "Porta"
-	porta.position = Vector3(-1.1, 0.25, 7.2)
-	juntar(casa, porta)
-	var folha := BoxMesh.new()
-	folha.size = Vector3(2.2, 3.0, 0.14)
-	forma(porta, folha, madeira, Vector3(1.1, 1.5, 0))
-	forma(porta, cilindro(0.4, 0.4, 0.06), janela, Vector3(1.1, 2.2, 0.08)).rotation.x = PI / 2.0
-	var puxador := SphereMesh.new()
-	puxador.radius = 0.09
-	puxador.height = 0.18
-	forma(porta, puxador, latao, Vector3(1.85, 1.35, 0.15))
-	candeia(casa, Vector3(0, 3.9, 8.0), 2.0, 7.0)
+	porta_de_madeira(casa, pedra)
+	candeia(casa, Vector3(0, 4.4, 8.2), 2.0, 7.0)
 
 	# telescópio gigante a sair pela lateral, a apontar para o céu
 	var tele := Node3D.new()
@@ -906,3 +892,66 @@ func arvores():
 func pirilampos():
 	var no := grupo("Pirilampos")
 	no.set_script(load("res://pirilampos.gd"))
+
+# ---------- Porta de madeira escura ----------
+func porta_de_madeira(casa: Node3D, pedra: Material):
+	var madeira := material("4a2a1f")
+	madeira.albedo_texture = textura_casca()
+	madeira.uv1_scale = Vector3(1, 1, 1)
+	var escura := material("1f120f")
+	var ferro := material("2b2438")
+	ferro.metallic = 0.7
+	ferro.roughness = 0.45
+
+	# fundo e arco de pedra
+	var fundo := BoxMesh.new()
+	fundo.size = Vector3(2.3, 2.7, 0.3)
+	forma(casa, fundo, escura, Vector3(0, 1.6, 6.95))
+	for lado in [-1.28, 1.28]:
+		var umbral := BoxMesh.new()
+		umbral.size = Vector3(0.36, 2.5, 0.55)
+		forma(casa, umbral, pedra, Vector3(lado, 1.5, 7.05))
+	for i in 9:
+		var a := PI * (i + 0.5) / 9.0
+		var bloco := BoxMesh.new()
+		bloco.size = Vector3(0.36, 0.48, 0.55)
+		var no := forma(casa, bloco, pedra, Vector3(cos(a) * 1.28, 2.75 + sin(a) * 1.0, 7.05))
+		no.rotation.z = a - PI / 2.0
+
+	# tábuas verticais, mais altas ao meio para fazer o arco
+	var porta := Node3D.new()
+	porta.name = "Porta"
+	porta.position = Vector3(-1.1, 0.25, 7.18)
+	juntar(casa, porta)
+	for i in 7:
+		var x := (i + 0.5) * 2.2 / 7.0
+		var meio := (x - 1.1) / 1.18
+		var alto := 2.45 + 0.9 * sqrt(1.0 - meio * meio)
+		var tabua := BoxMesh.new()
+		tabua.size = Vector3(2.2 / 7.0 - 0.025, alto, 0.14)
+		forma(porta, tabua, madeira, Vector3(x, alto / 2.0, 0))
+	for y in [0.55, 2.15]:
+		var cinta := BoxMesh.new()
+		cinta.size = Vector3(2.1, 0.13, 0.04)
+		forma(porta, cinta, ferro, Vector3(1.1, y, 0.09))
+		for i in 7:
+			var prego := SphereMesh.new()
+			prego.radius = 0.035
+			prego.height = 0.07
+			forma(porta, prego, ferro, Vector3((i + 0.5) * 2.2 / 7.0, y, 0.12))
+	var argola := TorusMesh.new()
+	argola.inner_radius = 0.11
+	argola.outer_radius = 0.15
+	forma(porta, argola, ferro, Vector3(1.75, 1.35, 0.13)).rotation.x = PI / 2.0
+
+# ---------- Terra por baixo do caminho ----------
+func repintar():
+	var relva_cor := Color("2f4a3c")
+	var terra := Color("5a4650")
+	for z in range(-96, -54):
+		for x in range(-12, 13):
+			var cor := relva_cor.lerp(terra, 1.0 - smoothstep(1.5, 3.0, absf(x - caminho_x(z))))
+			cor.a = 0.5
+			terreno.data.set_color(Vector3(x, 0, z), cor)
+	terreno.data.update_maps()
+	terreno.data.save_directory(terreno.data_directory)

@@ -15,7 +15,7 @@ func chao(x: float, z: float) -> float:
 	return 0.0 if is_nan(h) else h
 
 func caminho_x(z: float) -> float:
-	return sin(z * 0.08) * 5.0 * smoothstep(0.0, 15.0, -z)
+	return sin(z * 0.08) * 5.0 * smoothstep(0.0, 15.0, -z) * (1.0 - smoothstep(60.0, 85.0, -z))
 
 func _ready():
 	var mat := StandardMaterial3D.new()

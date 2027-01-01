@@ -11,7 +11,7 @@ const RAIO_CASA := 8.5
 var raiz: Node
 var terreno
 var sorte := RandomNumberGenerator.new()
-var materiais := {}
+var troncos := [] # onde há árvores, para não nascer relva lá dentro
 
 func _run():
 	decorar(get_scene())
@@ -35,9 +35,13 @@ func decorar(cena: Node):
 	repintar()
 	calcada()
 	candeeiros()
-	vegetacao()
-	relva()
+	var antiga = raiz.get_node_or_null("Vegetacao")
+	if antiga:
+		raiz.remove_child(antiga)
+		antiga.queue_free()
 	arvores()
+	relva()
+	flores()
 	arbustos()
 	rochas()
 	observatorio()
@@ -160,51 +164,122 @@ func slate(nome: String, filas: int, tom: String) -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
-# ---------- Caminho de lajes ----------
+# ---------- Blocos de pedra arredondados ----------
+func pedra_redonda(tam: Vector3, mat: Material, semente: int) -> ArrayMesh:
+	var ruido := FastNoiseLite.new()
+	ruido.seed = semente
+	ruido.frequency = 1.3
+	var esfera := SphereMesh.new()
+	esfera.radius = 1.0
+	esfera.height = 2.0
+	esfera.radial_segments = 24
+	esfera.rings = 14
+	var dados := esfera.get_mesh_arrays()
+	var pontos: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for i in dados[Mesh.ARRAY_INDEX]:
+		var p: Vector3 = pontos[i]
+		# de esfera para bloco de cantos gastos
+		var q := Vector3(signf(p.x) * pow(absf(p.x), 0.35), signf(p.y) * pow(absf(p.y), 0.35), signf(p.z) * pow(absf(p.z), 0.35))
+		q *= 1.0 + ruido.get_noise_3dv(q) * 0.12
+		st.add_vertex((q * tam * 0.5).snapped(Vector3.ONE * 0.001))
+	st.index()
+	st.generate_normals()
+	var malha := st.commit()
+	malha.surface_set_material(0, mat)
+	return malha
+
+func pedra_sem_esticar(nome: String, tom: String) -> StandardMaterial3D:
+	var m := slate(nome, 0, tom)
+	m.cull_mode = BaseMaterial3D.CULL_BACK
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.8
+	return m
+
+# ---------- Caminho de lajes com mureta ----------
+func altura_caminho(z: float) -> float:
+	var h := -100.0
+	for dz in [-0.8, 0.0, 0.8]:
+		var soma := -100.0
+		for dx in [-1.4, -0.7, 0.0, 0.7, 1.4]:
+			soma = maxf(soma, chao(caminho_x(z + dz) + dx, z + dz))
+		h = soma if h < -99.0 else (h + soma) * 0.5
+	return h + 0.05 + 0.18 * smoothstep(PLANETARIO.y + 9.5, PLANETARIO.y + 8.0, z)
+
+func lado_do_caminho(z: float) -> Vector2:
+	var frente := Vector2(caminho_x(z - 0.1) - caminho_x(z + 0.1), -0.2).normalized()
+	return Vector2(-frente.y, frente.x)
+
 func calcada():
 	var pai := grupo("Caminho")
 	var lajes := slate("lajes", 4, "776d93")
-	# perfil do caminho: [distância ao centro, altura]
-	var piso := []
-	piso.append([-1.32, -0.05])
-	for i in 9:
-		piso.append([-1.2 + i * 2.4 / 8.0, 0.05])
-	piso.append([1.32, -0.05])
-	var malha := fita(piso, lajes, null)
-	var no := MeshInstance3D.new()
-	no.name = "Lajes"
-	no.mesh = guardar(malha, "caminho")
-	juntar(pai, no)
-
-func fita(perfil: Array, mat: Material, malha: ArrayMesh) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var perfil := [[-1.25, -0.4], [-1.2, 0.0], [-0.6, 0.0], [0.0, 0.0], [0.6, 0.0], [1.2, 0.0], [1.25, -0.4]]
 	var z := 0.0
-	var andado := 0.0
 	var fim := PLANETARIO.y + 7.1
 	var antes := []
-	while z >= fim:
-		var frente := Vector2(caminho_x(z - 0.1) - caminho_x(z + 0.1), -0.2).normalized()
-		var lado := Vector2(-frente.y, frente.x)
+	var andado := 0.0
+	while z >= fim - 0.01:
+		var lado := lado_do_caminho(z)
+		var h := altura_caminho(z)
 		var agora := []
 		for p in perfil:
-			var x: float = caminho_x(z) + lado.x * p[0]
-			var pz: float = z + lado.y * p[0]
-			var soleira := 0.22 * smoothstep(PLANETARIO.y + 9.5, PLANETARIO.y + 8.0, pz)
-			agora.append([Vector3(x, chao(x, pz) + p[1] + soleira, pz), Vector2(p[0] / 2.4, andado / 2.4)])
+			agora.append([Vector3(caminho_x(z) + lado.x * p[0], h + p[1], z + lado.y * p[0]), Vector2(p[0] / 2.4, andado / 2.4)])
 		if not antes.is_empty():
 			for i in perfil.size() - 1:
 				for v in [antes[i], agora[i], agora[i + 1], antes[i], agora[i + 1], antes[i + 1]]:
 					st.set_uv(v[1])
 					st.add_vertex(v[0])
 		antes = agora
-		andado += 0.4
-		z -= 0.4
+		andado += 0.3
+		z -= 0.3
 	st.generate_normals()
 	st.generate_tangents()
-	malha = st.commit(malha)
-	malha.surface_set_material(malha.get_surface_count() - 1, mat)
-	return malha
+	var malha := st.commit()
+	malha.surface_set_material(0, lajes)
+	var no := MeshInstance3D.new()
+	no.name = "Lajes"
+	no.mesh = guardar(malha, "caminho")
+	juntar(pai, no)
+
+	# mureta baixa dos dois lados, bloco a bloco, a acompanhar as curvas
+	var pedra := pedra_sem_esticar("mureta", "5b5278")
+	var listas := [[], [], []]
+	for d: float in [-1.36, 1.36]:
+		var s := 0.0
+		var ultimo := Vector2(caminho_x(0.0) + d, 0.0)
+		var pz := 0.0
+		while pz > PLANETARIO.y + 8.4:
+			pz -= 0.02
+			var aqui := Vector2(caminho_x(pz), pz) + lado_do_caminho(pz) * d
+			s += aqui.distance_to(ultimo)
+			if s >= 0.56:
+				var meio := (aqui + ultimo) * 0.5
+				var frente := Vector2(caminho_x(pz - 0.3) - caminho_x(pz + 0.3), -0.6)
+				var base := Basis(Vector3.UP, atan2(frente.x, frente.y) + sorte.randf_range(-0.04, 0.04))
+				base = base.scaled_local(Vector3(1, sorte.randf_range(0.85, 1.15), 1))
+				var meio_z := pz + 0.28
+				listas[sorte.randi() % 3].append(Transform3D(base, Vector3(meio.x, altura_caminho(meio_z) - 0.02, meio_z + lado_do_caminho(meio_z).y * d)))
+				s = 0.0
+				ultimo = aqui
+			elif s == 0.0:
+				ultimo = aqui
+			else:
+				s -= aqui.distance_to(ultimo)
+	for f in 3:
+		var varias := MultiMesh.new()
+		varias.transform_format = MultiMesh.TRANSFORM_3D
+		varias.mesh = guardar(pedra_redonda(Vector3(0.3, 0.38, 0.55), pedra, 60 + f), "mureta_%d" % f)
+		varias.instance_count = listas[f].size()
+		for i in listas[f].size():
+			varias.set_instance_transform(i, listas[f][i])
+		var blocos := MultiMeshInstance3D.new()
+		blocos.name = "Mureta%d" % (f + 1)
+		blocos.multimesh = guardar(varias, "mureta_blocos_%d" % f)
+		juntar(pai, blocos)
 
 # ---------- Rochas espalhadas ----------
 func rochedo(mat: Material, semente: int) -> ArrayMesh:
@@ -303,21 +378,30 @@ func observatorio():
 	var casa := grupo("Planetario")
 	casa.position = Vector3(PLANETARIO.x, chao(PLANETARIO.x, PLANETARIO.y), PLANETARIO.y)
 	var pedra := slate("parede", 8, "6a618a")
-	pedra.uv1_scale = Vector3(8, 2, 1)
+	var blocos_mat := pedra_sem_esticar("cantaria", "6a618a")
 	var telha := slate("telha", 6, "4a4372")
-	telha.uv1_scale = Vector3(6, 2, 1)
+	telha.uv1_scale = Vector3(14, 4, 1)
 	var metal := material("6f5a72")
 	metal.metallic = 0.5
 	metal.roughness = 0.45
 	var latao := material("a8794f")
 	latao.metallic = 0.6
 	latao.roughness = 0.35
-	var madeira := material("4a2f45")
+	var madeira := madeira_escura("vigas", "4d2c28")
+	madeira.uv1_triplanar = true
+	madeira.uv1_scale = Vector3.ONE * 1.2
 	var janela := brilhante("ff9a35", 1.4)
 	var vidro := brilhante("8fa8ff", 0.6)
 
-	forma(casa, cilindro(7.6, 7.9, 0.25), telha, Vector3(0, 0.125, 0))
-	forma(casa, cilindro(7.0, 7.0, 4.4), pedra, Vector3(0, 2.8, 0))
+	forma(casa, cilindro(7.35, 7.5, 0.9), blocos_mat, Vector3(0, -0.23, 0))
+	forma(casa, guardar(parede_curva(7.0, -0.6, 5.0, pedra), "parede_curva"), pedra, Vector3.ZERO)
+	# rodapé de pedras a toda a volta, menos na porta
+	var rodape := guardar(pedra_redonda(Vector3(1.12, 0.75, 0.5), blocos_mat, 90), "rodape")
+	for i in 40:
+		var a := TAU * i / 40.0
+		if absf(wrapf(a, -PI, PI)) > 0.28:
+			var b := forma(casa, rodape, blocos_mat, Vector3(sin(a), 0, cos(a)) * 7.08 + Vector3(0, 0.25, 0))
+			b.rotation.y = a
 	forma(casa, cilindro(7.4, 7.4, 0.35), metal, Vector3(0, 5.1, 0))
 	colisao(casa, 7.2, 5.0)
 
@@ -354,7 +438,7 @@ func observatorio():
 		var a := TAU * i / 10.0 + PI / 10.0
 		var pilar := BoxMesh.new()
 		pilar.size = Vector3(0.45, 4.8, 0.45)
-		forma(casa, pilar, madeira, Vector3(sin(a), 0, cos(a)) * 7.05 + Vector3(0, 2.6, 0)).rotation.y = a
+		forma(casa, pilar, madeira, Vector3(sin(a), 0, cos(a)) * 7.12 + Vector3(0, 2.6, 0)).rotation.y = a
 		if i != 0:
 			var b := TAU * i / 10.0
 			var fora := Vector3(sin(b), 0, cos(b))
@@ -362,7 +446,7 @@ func observatorio():
 			aro.rotation = Vector3(PI / 2.0, b, 0)
 			forma(casa, cilindro(0.55, 0.55, 0.24), janela, fora * 7.0 + Vector3(0, 3.0, 0)).rotation = aro.rotation
 
-	porta_de_madeira(casa, pedra)
+	porta_de_madeira(casa, blocos_mat)
 	candeia(casa, Vector3(0, 4.4, 8.2), 2.0, 7.0)
 
 	# telescópio gigante a sair pela lateral, a apontar para o céu
@@ -372,7 +456,7 @@ func observatorio():
 	tele.basis = Basis(Vector3.UP, -0.25) * Basis(Vector3.BACK, deg_to_rad(-52))
 	juntar(casa, tele)
 	forma(tele, cilindro(1.35, 1.35, 5.0), latao, Vector3(0, 2.0, 0))
-	forma(tele, cilindro(1.6, 1.6, 4.5), pedra, Vector3(0, 6.5, 0))
+	forma(tele, cilindro(1.6, 1.6, 4.5), madeira, Vector3(0, 6.5, 0))
 	forma(tele, cilindro(1.9, 1.75, 2.2), metal, Vector3(0, 9.6, 0))
 	for y in [0.6, 4.4, 6.0, 8.6, 10.7]:
 		var anel := TorusMesh.new()
@@ -545,99 +629,6 @@ func colisao(pai: Node, raio: float, alt: float):
 	forma.position.y = alt / 2.0
 	juntar(corpo, forma)
 
-# ---------- Árvores, arbustos, relva e rochas ----------
-func procurar(pasta: String, lista: Array):
-	for f in DirAccess.get_files_at(pasta):
-		if f.get_extension().to_lower() in ["glb", "gltf"]:
-			lista.append(pasta.path_join(f))
-	for d in DirAccess.get_directories_at(pasta):
-		procurar(pasta.path_join(d), lista)
-
-func filtrar(todos: Array, sim: Array, nao: Array) -> Array:
-	var res := []
-	for caminho in todos:
-		var nome: String = caminho.get_file().to_lower()
-		if sim.any(func(p): return p in nome) and not nao.any(func(p): return p in nome):
-			var cena = load(caminho)
-			if cena is PackedScene:
-				res.append(cena)
-	return res
-
-func medidas(no: Node, t: Transform3D, caixas: Array):
-	if no is Node3D:
-		t = t * no.transform
-	if no is MeshInstance3D and no.mesh:
-		caixas.append(t * no.mesh.get_aabb())
-	for filho in no.get_children():
-		medidas(filho, t, caixas)
-
-func espalhar(pai: Node, modelos: Array, quantos: int, perto: float, longe: float, alt_min: float, alt_max: float, solido := false):
-	if modelos.is_empty():
-		return
-	var feitos := 0
-	var tentativas := 0
-	while feitos < quantos and tentativas < quantos * 20:
-		tentativas += 1
-		var z := sorte.randf_range(-145.0, 25.0)
-		var lado := -1.0 if sorte.randf() < 0.5 else 1.0
-		var x := caminho_x(z) + lado * sorte.randf_range(perto, longe)
-		var p := Vector2(x, z)
-		if p.distance_to(PLANETARIO) < RAIO_CASA + 4.0 or p.length() < 4.0:
-			continue
-		var modelo: PackedScene = modelos[sorte.randi() % modelos.size()]
-		var no: Node3D = modelo.instantiate()
-		var caixas := []
-		medidas(no, Transform3D.IDENTITY, caixas)
-		if caixas.is_empty():
-			no.free()
-			continue
-		var caixa: AABB = caixas[0]
-		for c in caixas:
-			caixa = caixa.merge(c)
-		# ajusta a escala, seja qual for o tamanho original do modelo
-		var tamanho: float = maxf(caixa.size.y, maxf(caixa.size.x, caixa.size.z) * 0.6)
-		var escala := sorte.randf_range(alt_min, alt_max) / maxf(tamanho, 0.001)
-		var suporte := Node3D.new()
-		suporte.position = Vector3(x, chao(x, z) - 0.05, z)
-		suporte.rotation.y = sorte.randf() * TAU
-		juntar(pai, suporte)
-		no.scale *= escala
-		no.position.y -= caixa.position.y * escala
-		juntar(suporte, no)
-		raiz.set_editable_instance(no, true)
-		sem_metal(no)
-		if solido:
-			colisao(suporte, 0.3, 2.0)
-		feitos += 1
-
-# os modelos vêm "metálicos" e ficam quase pretos: usa cópias foscas
-func sem_metal(no: Node):
-	if no is MeshInstance3D and no.mesh:
-		for i in no.mesh.get_surface_count():
-			var original = no.mesh.surface_get_material(i)
-			if original is BaseMaterial3D:
-				var nome: String = original.resource_name
-				if not materiais.has(nome):
-					var copia: BaseMaterial3D = original.duplicate()
-					copia.metallic = 0.0
-					copia.albedo_color = original.albedo_color.darkened(0.2)
-					materiais[nome] = copia
-				no.set_surface_override_material(i, materiais[nome])
-	for filho in no.get_children():
-		sem_metal(filho)
-
-func vegetacao():
-	var todos := []
-	for pasta in PASTAS_MODELOS:
-		if DirAccess.dir_exists_absolute(pasta):
-			procurar(pasta, todos)
-	if todos.is_empty():
-		push_warning("Sem modelos em res://nature: fico sem flores.")
-	var pai := grupo("Vegetacao")
-	var excluir := ["palm", "cactus", "ground", "path", "cliff", "platform", "fall", "flower_red"]
-	var flores := filtrar(todos, ["flower"], excluir)
-	espalhar(pai, flores, 300, 1.7, 14.0, 0.2, 0.4)
-
 # ---------- Sítios livres ----------
 func sitio_livre(x: float, z: float, margem: float) -> bool:
 	return absf(x - caminho_x(z)) > margem and Vector2(x, z).distance_to(PLANETARIO) > RAIO_CASA + 1.0
@@ -702,7 +693,9 @@ func relva():
 	for i in 42000:
 		var z := sorte.randf_range(-125.0, 20.0)
 		var x := caminho_x(z) + sorte.randf_range(-32.0, 32.0)
-		if not sitio_livre(x, z, 1.45):
+		if not sitio_livre(x, z, 1.75):
+			continue
+		if troncos.any(func(t): return absf(t.x - x) < 1.1 and absf(t.y - z) < 1.1):
 			continue
 		var tom := clampf(manchas.get_noise_2d(x, z) * 1.6 + 0.5, 0.0, 0.999)
 		var esc := sorte.randf_range(0.7, 1.3) * (0.7 + tom * 0.6)
@@ -835,7 +828,10 @@ func arvore(cor: Color, casca: Material, folhagem: Material) -> ArrayMesh:
 	folhas.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var meio := Vector3(sorte.randf_range(-0.25, 0.25), 1.7, sorte.randf_range(-0.25, 0.25))
 	var topo := meio + Vector3(sorte.randf_range(-0.3, 0.3), 1.7, sorte.randf_range(-0.3, 0.3))
-	ramo(tronco, Vector3(0, -0.1, 0), Vector3(0, 0.35, 0), 0.42, 0.24)
+	ramo(tronco, Vector3(0, -0.9, 0), Vector3(0, 0.35, 0), 0.46, 0.24)
+	for i in 5:
+		var r := TAU * i / 5.0 + sorte.randf_range(-0.3, 0.3)
+		ramo(tronco, Vector3(0, 0.45, 0), Vector3(cos(r) * 0.75, -0.25, sin(r) * 0.75), 0.17, 0.05)
 	ramo(tronco, Vector3(0, 0.35, 0), meio, 0.24, 0.18)
 	ramo(tronco, meio, topo, 0.18, 0.1)
 	copa(folhas, topo + Vector3(0, 0.6, 0), 1.5, cor)
@@ -867,6 +863,7 @@ func arvores():
 		guardar(malha, "res://gerado/arvore_%d.res" % i)
 		modelos.append(malha)
 
+	troncos.clear()
 	var postas := []
 	var tentativas := 0
 	while postas.size() < 120 and tentativas < 4000:
@@ -879,6 +876,7 @@ func arvores():
 		if postas.any(func(o): return p.distance_to(o) < 4.5):
 			continue
 		postas.append(p)
+		troncos.append(p)
 		var no := MeshInstance3D.new()
 		no.name = "Arvore%d" % postas.size()
 		no.mesh = modelos[sorte.randi() % modelos.size()]
@@ -893,57 +891,6 @@ func pirilampos():
 	var no := grupo("Pirilampos")
 	no.set_script(load("res://pirilampos.gd"))
 
-# ---------- Porta de madeira escura ----------
-func porta_de_madeira(casa: Node3D, pedra: Material):
-	var madeira := material("4a2a1f")
-	madeira.albedo_texture = textura_casca()
-	madeira.uv1_scale = Vector3(1, 1, 1)
-	var escura := material("1f120f")
-	var ferro := material("2b2438")
-	ferro.metallic = 0.7
-	ferro.roughness = 0.45
-
-	# fundo e arco de pedra
-	var fundo := BoxMesh.new()
-	fundo.size = Vector3(2.3, 2.7, 0.3)
-	forma(casa, fundo, escura, Vector3(0, 1.6, 6.95))
-	for lado in [-1.28, 1.28]:
-		var umbral := BoxMesh.new()
-		umbral.size = Vector3(0.36, 2.5, 0.55)
-		forma(casa, umbral, pedra, Vector3(lado, 1.5, 7.05))
-	for i in 9:
-		var a := PI * (i + 0.5) / 9.0
-		var bloco := BoxMesh.new()
-		bloco.size = Vector3(0.36, 0.48, 0.55)
-		var no := forma(casa, bloco, pedra, Vector3(cos(a) * 1.28, 2.75 + sin(a) * 1.0, 7.05))
-		no.rotation.z = a - PI / 2.0
-
-	# tábuas verticais, mais altas ao meio para fazer o arco
-	var porta := Node3D.new()
-	porta.name = "Porta"
-	porta.position = Vector3(-1.1, 0.25, 7.18)
-	juntar(casa, porta)
-	for i in 7:
-		var x := (i + 0.5) * 2.2 / 7.0
-		var meio := (x - 1.1) / 1.18
-		var alto := 2.45 + 0.9 * sqrt(1.0 - meio * meio)
-		var tabua := BoxMesh.new()
-		tabua.size = Vector3(2.2 / 7.0 - 0.025, alto, 0.14)
-		forma(porta, tabua, madeira, Vector3(x, alto / 2.0, 0))
-	for y in [0.55, 2.15]:
-		var cinta := BoxMesh.new()
-		cinta.size = Vector3(2.1, 0.13, 0.04)
-		forma(porta, cinta, ferro, Vector3(1.1, y, 0.09))
-		for i in 7:
-			var prego := SphereMesh.new()
-			prego.radius = 0.035
-			prego.height = 0.07
-			forma(porta, prego, ferro, Vector3((i + 0.5) * 2.2 / 7.0, y, 0.12))
-	var argola := TorusMesh.new()
-	argola.inner_radius = 0.11
-	argola.outer_radius = 0.15
-	forma(porta, argola, ferro, Vector3(1.75, 1.35, 0.13)).rotation.x = PI / 2.0
-
 # ---------- Terra por baixo do caminho ----------
 func repintar():
 	var relva_cor := Color("2f4a3c")
@@ -955,3 +902,241 @@ func repintar():
 			terreno.data.set_color(Vector3(x, 0, z), cor)
 	terreno.data.update_maps()
 	terreno.data.save_directory(terreno.data_directory)
+
+# ---------- Parede, porta e madeira ----------
+func parede_curva(raio: float, baixo: float, topo: float, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 72:
+		var q := []
+		for k: int in [i, i + 1]:
+			var a := TAU * k / 72.0
+			for y in [baixo, topo]:
+				q.append([Vector3(sin(a), 0, cos(a)), y, a * raio / 2.6])
+		for j in [0, 1, 3, 0, 3, 2]:
+			var v: Array = q[j]
+			st.set_normal(v[0])
+			st.set_uv(Vector2(v[2], -v[1] / 2.6))
+			st.add_vertex(v[0] * raio + Vector3(0, v[1], 0))
+	st.generate_tangents()
+	var malha := st.commit()
+	malha.surface_set_material(0, mat)
+	return malha
+
+# tábuas com veios e nós
+func madeira_escura(nome: String, tom: String) -> StandardMaterial3D:
+	var lado := 512
+	var ruido := FastNoiseLite.new()
+	ruido.seed = 77
+	ruido.frequency = 0.01
+	var nos := []
+	for i in 9:
+		nos.append(Vector2(sorte.randf() * lado, sorte.randf() * lado))
+	var cor := Image.create(lado, lado, false, Image.FORMAT_RGBA8)
+	var relevo := Image.create(lado, lado, false, Image.FORMAT_RGBA8)
+	var largura := lado / 6.0
+	for y in lado:
+		for x in lado:
+			var tabua := int(x / largura)
+			var torce := ruido.get_noise_2d(x * 2.0 + tabua * 300.0, y * 0.5) * 18.0
+			var perto_do_no := 0.0
+			for n in nos:
+				var d := Vector2((x - n.x) * 2.5, y - n.y).length()
+				if d < 60.0:
+					torce += (60.0 - d) * 0.25
+					perto_do_no = maxf(perto_do_no, smoothstep(22.0, 6.0, d))
+			var veio := pow(sin((x + torce) * 0.33) * 0.5 + 0.5, 3.0)
+			var fibra := ruido.get_noise_2d(x * 40.0, y * 1.5) * 0.12
+			var luz := 0.72 + fibra - veio * 0.28 - perto_do_no * 0.35 + (tabua % 3) * 0.07
+			var borda := minf(fmod(x, largura), largura - fmod(x, largura))
+			var junta := smoothstep(1.0, 5.0, borda)
+			luz = lerpf(0.18, luz, junta)
+			var alto := junta * 0.75 + veio * 0.15 + fibra
+			cor.set_pixel(x, y, Color(luz, luz, luz, 1))
+			relevo.set_pixel(x, y, Color(alto, alto, alto, 1))
+	relevo.bump_map_to_normal_map(3.0)
+	cor.generate_mipmaps()
+	relevo.generate_mipmaps()
+	var m := material(tom)
+	m.albedo_texture = guardar(ImageTexture.create_from_image(cor), nome + "_cor")
+	m.normal_enabled = true
+	m.normal_texture = guardar(ImageTexture.create_from_image(relevo), nome + "_normal")
+	m.roughness = 0.7
+	return m
+
+# peça maciça com topo em arco (sem frestas)
+func peca_em_arco(meia: float, alto: float, arco: float, esp: float, mat: Material) -> ArrayMesh:
+	var contorno := [Vector2(-meia, 0), Vector2(meia, 0)]
+	for i in 25:
+		var a := PI * i / 24.0
+		contorno.append(Vector2(cos(a) * meia, alto + sin(a) * arco))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var centro := Vector2(0, alto * 0.6)
+	var total := alto + arco
+	var ponto := func(p: Vector2, z: float):
+		st.set_uv(Vector2(p.x / (meia * 2.0) + 0.5, -p.y / total))
+		st.add_vertex(Vector3(p.x, p.y, z))
+	for i in contorno.size():
+		var a: Vector2 = contorno[i]
+		var b: Vector2 = contorno[(i + 1) % contorno.size()]
+		ponto.call(centro, esp / 2.0)
+		ponto.call(b, esp / 2.0)
+		ponto.call(a, esp / 2.0)
+		for v in [[a, esp], [b, esp], [b, -esp], [a, esp], [b, -esp], [a, -esp]]:
+			ponto.call(v[0], v[1] / 2.0)
+	st.generate_normals()
+	st.generate_tangents()
+	var malha := st.commit()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	malha.surface_set_material(0, mat)
+	return malha
+
+func caixa(pai: Node, tam: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var m := BoxMesh.new()
+	m.size = tam
+	return forma(pai, m, mat, pos)
+
+func bola(pai: Node, raio: float, mat: Material, pos: Vector3):
+	var m := SphereMesh.new()
+	m.radius = raio
+	m.height = raio * 2.0
+	forma(pai, m, mat, pos)
+
+func porta_de_madeira(casa: Node3D, pedra: Material):
+	var madeira := madeira_escura("porta", "5a3325")
+	var ferro := material("34303f")
+	ferro.metallic = 0.75
+	ferro.roughness = 0.4
+
+	# ombreiras em blocos e arco de aduelas
+	var blocos := []
+	for i in 3:
+		blocos.append(guardar(pedra_redonda(Vector3(0.5, 0.5, 0.62), pedra, 80 + i), "ombreira_%d" % i))
+	for lado in [-1.0, 1.0]:
+		for i in 5:
+			var larg := 1.15 if i % 2 else 0.9
+			var b := forma(casa, blocos[(i + int(lado) + 1) % 3], pedra, Vector3(lado * (1.12 + 0.25 * larg), 0.44 + i * 0.48, 7.05))
+			b.scale = Vector3(larg, 0.98, 1)
+	for i in 11:
+		var a := PI * (i + 0.5) / 11.0
+		var p := Vector3(cos(a) * 1.37, 2.62 + sin(a) * 1.1, 7.05)
+		var b := forma(casa, blocos[i % 3], pedra, p)
+		b.rotation.z = atan2(sin(a) * 1.37, cos(a) * 1.1) - PI / 2.0
+		b.scale = Vector3(0.84 if i != 5 else 0.95, 0.95 if i != 5 else 1.2, 1.02)
+
+	var porta := Node3D.new()
+	porta.name = "Porta"
+	porta.position = Vector3(-1.12, 0.22, 7.16)
+	juntar(casa, porta)
+	forma(porta, guardar(peca_em_arco(1.12, 2.4, 0.86, 0.16, madeira), "folha_porta"), madeira, Vector3(1.12, 0, 0))
+	# dobradiças compridas presas à borda esquerda
+	for y in [0.55, 2.2]:
+		caixa(porta, Vector3(1.75, 0.13, 0.05), ferro, Vector3(0.875, y, 0.09))
+		caixa(porta, Vector3(0.18, 0.18, 0.05), ferro, Vector3(1.75, y, 0.09)).rotation.z = PI / 4.0
+		caixa(porta, Vector3(0.14, 0.34, 0.24), ferro, Vector3(0.03, y, 0.0))
+		for i in 5:
+			bola(porta, 0.04, ferro, Vector3(0.15 + i * 0.36, y, 0.115))
+	# argola pendurada numa chapa
+	var chapa := forma(porta, cilindro(0.13, 0.13, 0.05), ferro, Vector3(1.88, 1.42, 0.095))
+	chapa.rotation.x = PI / 2.0
+	var argola := TorusMesh.new()
+	argola.inner_radius = 0.11
+	argola.outer_radius = 0.15
+	forma(porta, argola, ferro, Vector3(1.88, 1.31, 0.135)).rotation.x = PI / 2.0
+	bola(porta, 0.05, ferro, Vector3(1.88, 1.44, 0.13))
+
+# ---------- Flores ----------
+const SHADER_FLOR := """
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	vec3 mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX.x += sin(TIME * 1.5 + mundo.x * 2.0 + mundo.z) * 0.03 * VERTEX.y * 2.0;
+}
+void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	ALBEDO = COLOR.rgb;
+	EMISSION = COLOR.rgb * UV.x;
+	ROUGHNESS = 0.9;
+}
+"""
+
+func tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, cores: Array, brilho: float):
+	var n := (c - a).cross(b - a).normalized()
+	if n.y < 0:
+		n = -n
+	var pontos := [a, b, c]
+	for i in 3:
+		st.set_normal(n)
+		st.set_color(cores[i])
+		st.set_uv(Vector2(brilho, 0))
+		st.add_vertex(pontos[i])
+
+func flor(petala: Color, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verde := Color("1d4a45")
+	var topo := Vector3(0.03, 0.4, 0.01)
+	for lado in [Vector3(0.012, 0, 0), Vector3(0, 0, 0.012)]:
+		tri(st, -lado, lado, topo + lado, [verde, verde, verde], 0.0)
+		tri(st, -lado, topo + lado, topo - lado, [verde, verde, verde], 0.0)
+	for a in [0.6, 3.5]:
+		var d := Vector3(cos(a), 0, sin(a))
+		var l := d.cross(Vector3.UP) * 0.04
+		var m := d * 0.08 + Vector3(0, 0.14, 0)
+		var pe := Vector3(0, 0.08, 0)
+		tri(st, pe, m + l, m - l, [verde, verde, verde], 0.0)
+		tri(st, m + l, d * 0.18 + Vector3(0, 0.13, 0), m - l, [verde, verde, verde], 0.0)
+	var claro := petala.lightened(0.45)
+	for camada in [[7, 0.13, 0.04, 0.0], [5, 0.08, 0.075, 0.45]]:
+		for i in camada[0]:
+			var a: float = TAU * i / camada[0] + camada[3]
+			var d := Vector3(cos(a), 0, sin(a))
+			var l: Vector3 = d.cross(Vector3.UP) * camada[1] * 0.35
+			var meio: Vector3 = topo + d * camada[1] * 0.6 + Vector3(0, camada[2] * 0.7, 0)
+			var ponta: Vector3 = topo + d * camada[1] + Vector3(0, camada[2], 0)
+			tri(st, topo, meio + l, meio - l, [claro, petala, petala], 0.15)
+			tri(st, meio + l, ponta, meio - l, [petala, petala.darkened(0.15), petala], 0.15)
+	var ouro := Color("ffc45e")
+	for i in 6:
+		var a := TAU * i / 6.0
+		var b := TAU * (i + 1) / 6.0
+		tri(st, topo + Vector3(0, 0.05, 0), topo + Vector3(cos(a) * 0.028, 0.02, sin(a) * 0.028), topo + Vector3(cos(b) * 0.028, 0.02, sin(b) * 0.028), [ouro, ouro, ouro], 1.6)
+	var malha := st.commit()
+	malha.surface_set_material(0, mat)
+	return malha
+
+func flores():
+	var pai := grupo("Flores")
+	var shader := Shader.new()
+	shader.code = SHADER_FLOR
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	var cores := [Color("8f5fd6"), Color("4f78d8"), Color("d06aa8"), Color("d9d2ff")]
+	var listas := [[], [], [], []]
+	for monte in 130:
+		var z := sorte.randf_range(-105.0, 18.0)
+		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(2.0, 14.0)
+		var qual := sorte.randi() % 4
+		for i in sorte.randi_range(3, 9):
+			var px := x + sorte.randfn(0.0, 0.5)
+			var pz := z + sorte.randfn(0.0, 0.5)
+			if not sitio_livre(px, pz, 1.7):
+				continue
+			var esc := sorte.randf_range(0.75, 1.35)
+			var base := Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * esc)
+			listas[qual].append(Transform3D(base, Vector3(px, chao(px, pz), pz)))
+	for f in 4:
+		var varias := MultiMesh.new()
+		varias.transform_format = MultiMesh.TRANSFORM_3D
+		varias.mesh = guardar(flor(cores[f], mat), "flor_%d" % f)
+		varias.instance_count = listas[f].size()
+		for i in listas[f].size():
+			varias.set_instance_transform(i, listas[f][i])
+		var no := MultiMeshInstance3D.new()
+		no.name = "Flores%d" % (f + 1)
+		no.multimesh = guardar(varias, "flores_%d" % f)
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		juntar(pai, no)

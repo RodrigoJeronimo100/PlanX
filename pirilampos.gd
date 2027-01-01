@@ -1,6 +1,6 @@
 extends Node3D
 
-const QUANTOS := 80
+const QUANTOS := 40
 const MEDO := 3.5      # distância a que começam a fugir
 const ENERGIA := 1.0
 

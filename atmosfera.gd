@@ -47,8 +47,6 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 	vec3 v = cross(u, centro);
 	vec2 p = vec2(dot(d, u), dot(d, v)) / raio;
 	float r = length(p);
-	// halo
-	fundo += cor_b * 0.12 * exp(-max(r - 1.0, 0.0) * 5.0) * step(1.0, r);
 	if (r < 1.0) {
 		vec3 n = vec3(p, sqrt(1.0 - r * r));
 		float luz = smoothstep(-0.15, 0.85, dot(n, normalize(vec3(-0.6, 0.45, 0.6))));
@@ -61,7 +59,7 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 		float faixa = smoothstep(1.35, 1.45, e) * smoothstep(2.25, 2.1, e);
 		if (q.y < 0.0 || r > 1.0) {
 			float riscas = 0.55 + 0.45 * sin(e * 38.0);
-			fundo = mix(fundo, vec3(0.75, 0.62, 0.8) * 0.6, faixa * riscas * anel);
+			fundo = mix(fundo, vec3(0.75, 0.62, 0.8) * 0.2, faixa * riscas * anel);
 		}
 	}
 	return fundo;
@@ -69,25 +67,15 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 
 void sky() {
 	vec3 d = EYEDIR;
-	// quase preto em cima, um pouco de roxo no horizonte
-	vec3 cor = mix(vec3(0.022, 0.012, 0.045), vec3(0.002, 0.002, 0.008), smoothstep(0.0, 0.45, d.y));
+	vec3 cor = vec3(0.0);
+	cor += estrelas(d, 260.0, 0.985) * 0.5;
+	cor += estrelas(d, 140.0, 0.993) * 1.0;
+	cor += estrelas(d, 60.0, 0.997) * 2.0;
 
-	// Via Láctea e nebulosas
-	float banda = exp(-pow(dot(d, normalize(vec3(0.55, 0.65, 0.5))) * 4.0, 2.0));
-	float po = nuvem(d * 7.0);
-	cor += vec3(0.13, 0.1, 0.24) * banda * smoothstep(0.25, 0.8, po);
-	cor += vec3(0.11, 0.015, 0.09) * pow(nuvem(d * 2.3 + 4.0), 5.0) * 11.0;
-	cor += vec3(0.0, 0.055, 0.08) * pow(nuvem(d * 3.1 + 11.0), 5.0) * 10.0;
-
-	cor += estrelas(d, 260.0, 0.985) * 0.7;
-	cor += estrelas(d, 140.0, 0.993) * 1.4;
-	cor += estrelas(d, 60.0, 0.997) * 2.6;
-	cor += estrelas(d, 330.0, 0.97) * banda;
-
-	cor = planeta(cor, d, vec3(-0.45, 0.4, -0.8), 0.13, vec3(0.35, 0.16, 0.4), vec3(0.8, 0.5, 0.45), 1.0);
-	cor = planeta(cor, d, vec3(0.6, 0.62, -0.5), 0.045, vec3(0.1, 0.35, 0.45), vec3(0.35, 0.7, 0.65), 0.0);
-	cor = planeta(cor, d, vec3(0.75, 0.22, 0.62), 0.07, vec3(0.5, 0.14, 0.1), vec3(0.85, 0.45, 0.2), 0.0);
-	cor = planeta(cor, d, vec3(-0.6, 0.65, 0.45), 0.028, vec3(0.6, 0.6, 0.7), vec3(0.9, 0.9, 1.0), 0.0);
+	cor = planeta(cor, d, vec3(0.6, 0.62, -0.5), 0.035, vec3(0.03, 0.11, 0.15), vec3(0.12, 0.24, 0.23), 0.0);
+	cor = planeta(cor, d, vec3(-0.5, 0.45, -0.75), 0.04, vec3(0.16, 0.06, 0.16), vec3(0.28, 0.17, 0.16), 0.8);
+	cor = planeta(cor, d, vec3(0.75, 0.3, 0.6), 0.045, vec3(0.14, 0.04, 0.03), vec3(0.27, 0.13, 0.06), 0.0);
+	cor = planeta(cor, d, vec3(-0.6, 0.65, 0.45), 0.018, vec3(0.2, 0.2, 0.24), vec3(0.34, 0.34, 0.4), 0.0);
 
 	// estrela cadente de vez em quando
 	float ciclo = floor(TIME / 7.0);
@@ -122,7 +110,7 @@ func _ready():
 	env.ambient_light_color = Color("6a5a9a")
 	env.glow_enabled = true
 	env.fog_enabled = true
-	env.fog_light_color = Color("1c1433")
+	env.fog_light_color = Color("05040a")
 	env.fog_density = 0.008
 	env.fog_sky_affect = 0.0 # o nevoeiro não tapa as estrelas
 	var mundo = WorldEnvironment.new()

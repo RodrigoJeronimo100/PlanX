@@ -252,7 +252,7 @@ func calcada():
 		var s := 0.0
 		var ultimo := Vector2(caminho_x(0.0) + d, 0.0)
 		var pz := 0.0
-		while pz > PLANETARIO.y + 8.4:
+		while pz > PLANETARIO.y + 8.2:
 			pz -= 0.02
 			var aqui := Vector2(caminho_x(pz), pz) + lado_do_caminho(pz) * d
 			s += aqui.distance_to(ultimo)
@@ -269,6 +269,13 @@ func calcada():
 				ultimo = aqui
 			else:
 				s -= aqui.distance_to(ultimo)
+	var pilarete := guardar(pedra_redonda(Vector3(0.5, 0.74, 0.62), pedra, 63), "pilarete")
+	for d: float in [-1.4, 1.4]:
+		var remate := MeshInstance3D.new()
+		remate.name = "Pilarete"
+		remate.mesh = pilarete
+		remate.position = Vector3(d, altura_caminho(PLANETARIO.y + 7.6) + 0.1, PLANETARIO.y + 7.6)
+		juntar(pai, remate)
 	for f in 3:
 		var varias := MultiMesh.new()
 		varias.transform_format = MultiMesh.TRANSFORM_3D
@@ -443,6 +450,7 @@ func observatorio():
 			janela_detalhada(casa, TAU * i / 10.0, blocos_mat, latao, madeira)
 	relevo_observatorio(casa)
 	enfeites(casa, blocos_mat, madeira, latao)
+	entrada(casa)
 
 	porta_de_madeira(casa, blocos_mat)
 	candeia(casa, Vector3(0, 4.4, 8.2), 2.0, 7.0)
@@ -987,7 +995,8 @@ func peca_em_arco(meia: float, alto: float, arco: float, esp: float, mat: Materi
 	st.generate_normals()
 	st.generate_tangents()
 	var malha := st.commit()
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if mat is BaseMaterial3D:
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	malha.surface_set_material(0, mat)
 	return malha
 
@@ -1026,7 +1035,7 @@ func porta_de_madeira(casa: Node3D, pedra: Material):
 
 	var porta := Node3D.new()
 	porta.name = "Porta"
-	porta.position = Vector3(-1.12, 0.22, 7.16)
+	porta.position = Vector3(-1.12, 0.22, 7.3)
 	juntar(casa, porta)
 	forma(porta, guardar(peca_em_arco(1.12, 2.4, 0.86, 0.16, madeira), "folha_porta"), madeira, Vector3(1.12, 0, 0))
 	# dobradiças compridas presas à borda esquerda
@@ -1217,22 +1226,57 @@ func janela_detalhada(casa: Node3D, angulo: float, pedra: Material, latao: Mater
 	j.position = Vector3(sin(angulo) * 7.06, 2.8, cos(angulo) * 7.06)
 	j.rotation.y = angulo
 	juntar(casa, j)
-	forma(j, cilindro(0.74, 0.74, 0.1), brilhante("e8862c", 0.9), Vector3.ZERO).rotation.x = PI / 2.0
-	forma(j, cilindro(0.34, 0.34, 0.02), brilhante("ffd27a", 1.3), Vector3(0, 0, 0.06)).rotation.x = PI / 2.0
-	# caixilhos em raios
-	for i in 4:
-		caixa(j, Vector3(1.46, 0.055, 0.06), madeira, Vector3(0, 0, 0.09)).rotation.z = PI * i / 4.0
-	for aro in [[0.34, 0.4, 0.09, madeira], [0.68, 0.82, 0.12, latao]]:
-		var t := TorusMesh.new()
-		t.inner_radius = aro[0]
-		t.outer_radius = aro[1]
-		forma(j, t, aro[3], Vector3(0, 0, aro[2])).rotation.x = PI / 2.0
-	var aduela := guardar(pedra_redonda(Vector3(0.44, 0.3, 0.42), pedra, 104), "aduela_janela")
-	for i in 13:
-		var a := TAU * i / 13.0
-		forma(j, aduela, pedra, Vector3(cos(a) * 0.98, sin(a) * 0.98, 0.05)).rotation.z = a - PI / 2.0
-	forma(j, guardar(pedra_redonda(Vector3(1.9, 0.22, 0.62), pedra, 105), "peitoril"), pedra, Vector3(0, -1.2, 0.16))
-	candeia(j, Vector3(0, -0.2, 0.9), 0.7, 3.5)
+	# reta em baixo, meio círculo em cima
+	var vidro := brilhante("e8862c", 0.9)
+	var centro := brilhante("ffd27a", 1.2)
+	forma(j, guardar(peca_em_arco(0.7, 0.95, 0.7, 0.08, vidro), "vidro_janela"), vidro, Vector3(0, -0.8, 0))
+	forma(j, guardar(peca_em_arco(0.4, 0.78, 0.4, 0.02, centro), "luz_janela"), centro, Vector3(0, -0.62, 0.05))
+	caixa(j, Vector3(0.06, 1.63, 0.06), madeira, Vector3(0, 0.02, 0.09))
+	for y in [-0.33, 0.15]:
+		caixa(j, Vector3(1.4, 0.055, 0.06), madeira, Vector3(0, y, 0.09))
+	for a in [PI / 4.0, PI * 0.75]:
+		caixa(j, Vector3(0.7, 0.05, 0.06), madeira, Vector3(cos(a) * 0.35, 0.15 + sin(a) * 0.35, 0.09)).rotation.z = a
+	# aro de latão
+	var arco := []
+	arco.append(Vector3(0.73, -0.8, 0.11))
+	for i in 17:
+		var a := PI * i / 16.0
+		arco.append(Vector3(cos(a) * 0.73, 0.15 + sin(a) * 0.73, 0.11))
+	arco.append(Vector3(-0.73, -0.8, 0.11))
+	forma(j, tubo(arco, 0.06, latao), latao, Vector3.ZERO)
+	# moldura de pedra
+	var aduela := guardar(pedra_redonda(Vector3(0.38, 0.32, 0.42), pedra, 104), "aduela_janela")
+	for i in 9:
+		var a := PI * (i + 0.5) / 9.0
+		forma(j, aduela, pedra, Vector3(cos(a) * 0.96, 0.15 + sin(a) * 0.96, 0.05)).rotation.z = a - PI / 2.0
+	for lado in [-0.96, 0.96]:
+		for i in 3:
+			forma(j, aduela, pedra, Vector3(lado, -0.65 + i * 0.32, 0.05)).rotation.z = PI / 2.0
+	forma(j, guardar(pedra_redonda(Vector3(2.3, 0.22, 0.64), pedra, 105), "peitoril"), pedra, Vector3(0, -0.93, 0.16))
+	candeia(j, Vector3(0, -0.1, 0.9), 0.7, 3.5)
+
+# ---------- Entrada: o vazio atrás da porta ----------
+const SHADER_VAZIO := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+void fragment() {
+	// preto, apenas com uma névoa quase invisível
+	vec2 p = UV * 5.0;
+	float n = sin(p.x * 2.1 + TIME * 0.5 + sin(p.y * 1.7 - TIME * 0.3) * 2.0) * sin(p.y * 2.6 + TIME * 0.4 + sin(p.x * 1.3) * 2.0);
+	ALBEDO = vec3(0.004, 0.003, 0.006) * max(n, 0.0);
+}
+"""
+
+func entrada(casa: Node3D):
+	var shader := Shader.new()
+	shader.code = SHADER_VAZIO
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	forma(casa, guardar(peca_em_arco(1.12, 2.4, 0.86, 0.02, mat), "vazio"), mat, Vector3(0, 0.22, 7.04), "Vazio")
+	var no := Node3D.new()
+	no.name = "Entrada"
+	juntar(casa, no)
+	no.set_script(load("res://porta.gd"))
 
 func enfeites(casa: Node3D, pedra: Material, madeira: Material, latao: Material):
 	# alpendre de duas águas por cima da porta

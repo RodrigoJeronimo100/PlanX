@@ -34,15 +34,13 @@ vec3 estrelas(vec3 d, float escala, float raras) {
 	float sorte = h(c);
 	if (sorte < raras) return vec3(0.0);
 	float dist = length(fract(p) - 0.5);
-	float pisca = 0.75 + 0.25 * sin(TIME * (1.0 + h(c + 3.0) * 2.0) + sorte * 90.0);
+	float pisca = 0.93 + 0.07 * sin(TIME * (1.0 + h(c + 3.0) * 2.0) + sorte * 90.0);
 	vec3 cor = mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.65), h(c + 7.0));
 	return cor * smoothstep(0.35, 0.05, dist) * pisca * (0.5 + h(c + 1.0));
 }
 
 // planeta iluminado de lado, com faixas e anel opcional
 vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b, float anel) {
-	float giro = TIME * (0.002 + raio * 0.08);
-	centro.xz = mat2(vec2(cos(giro), sin(giro)), vec2(-sin(giro), cos(giro))) * centro.xz;
 	centro = normalize(centro);
 	if (dot(d, centro) < 0.8) return fundo;
 	vec3 u = normalize(cross(centro, vec3(0.0, 1.0, 0.0)));
@@ -52,7 +50,7 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 	if (r < 1.0) {
 		vec3 n = vec3(p, sqrt(1.0 - r * r));
 		float luz = smoothstep(-0.15, 0.85, dot(n, normalize(vec3(-0.6, 0.45, 0.6))));
-		float faixa = sin(p.y * 11.0 + nuvem(n * 4.0 + vec3(TIME * 0.06, 0.0, 0.0)) * 5.0) * 0.5 + 0.5;
+		float faixa = sin(p.y * 11.0 + nuvem(n * 4.0) * 5.0) * 0.5 + 0.5;
 		fundo = mix(cor_a, cor_b, faixa) * (0.04 + luz * 0.9);
 	}
 	if (anel > 0.0) {
@@ -71,52 +69,28 @@ void sky() {
 	vec3 d = EYEDIR;
 	vec3 cor = vec3(0.0);
 	// o céu inteiro roda muito devagar
-	float roda = TIME * 0.004;
+	float roda = TIME * 0.0012;
 	vec3 e = d;
 	e.xz = mat2(vec2(cos(roda), sin(roda)), vec2(-sin(roda), cos(roda))) * e.xz;
 	cor += estrelas(e, 260.0, 0.985) * 0.5;
 	cor += estrelas(e, 140.0, 0.993) * 1.0;
-	cor += estrelas(e, 60.0, 0.997) * 2.0;
 
 	cor = planeta(cor, d, vec3(0.6, 0.62, -0.5), 0.035, vec3(0.03, 0.11, 0.15), vec3(0.12, 0.24, 0.23), 0.0);
 	cor = planeta(cor, d, vec3(-0.5, 0.45, -0.75), 0.04, vec3(0.16, 0.06, 0.16), vec3(0.28, 0.17, 0.16), 0.8);
 	cor = planeta(cor, d, vec3(0.75, 0.3, 0.6), 0.045, vec3(0.14, 0.04, 0.03), vec3(0.27, 0.13, 0.06), 0.0);
 	cor = planeta(cor, d, vec3(-0.6, 0.65, 0.45), 0.018, vec3(0.2, 0.2, 0.24), vec3(0.34, 0.34, 0.4), 0.0);
 
-	// duas séries de estrelas cadentes
-	for (int s = 0; s < 2; s++) {
-		float periodo = s == 0 ? 4.0 : 6.5;
-		float ciclo = floor(TIME / periodo) + float(s) * 31.0;
-		float t = mod(TIME, periodo);
-		if (t < 1.2) {
-			float ang = h(vec3(ciclo)) * 6.283;
-			vec3 a = normalize(vec3(sin(ang), 0.4 + h(vec3(ciclo + 5.0)) * 0.6, cos(ang)));
-			vec3 rumo = normalize(cross(a, vec3(0.3, 0.9, 0.2)));
-			vec3 rel = d - (a + rumo * t * 0.35);
-			float atras = clamp(-dot(rel, rumo), 0.0, 0.14);
-			cor += vec3(0.9, 0.9, 1.0) * smoothstep(0.0035, 0.0, length(rel + rumo * atras)) * (1.0 - atras / 0.14) * sin(t / 1.2 * PI) * 2.0;
-		}
+	// uma estrela cadente, só de vez em quando
+	float ciclo = floor(TIME / 25.0);
+	float t = mod(TIME, 25.0);
+	if (t < 1.2) {
+		float ang = h(vec3(ciclo)) * 6.283;
+		vec3 a = normalize(vec3(sin(ang), 0.4 + h(vec3(ciclo + 5.0)) * 0.6, cos(ang)));
+		vec3 rumo = normalize(cross(a, vec3(0.3, 0.9, 0.2)));
+		vec3 rel = d - (a + rumo * t * 0.35);
+		float atras = clamp(-dot(rel, rumo), 0.0, 0.14);
+		cor += vec3(0.8, 0.8, 0.9) * smoothstep(0.003, 0.0, length(rel + rumo * atras)) * (1.0 - atras / 0.14) * sin(t / 1.2 * PI);
 	}
-
-	// um cometa lento com cauda
-	float c = TIME * 0.012 + 2.6;
-	vec3 cabeca = normalize(vec3(sin(c), 0.5 + 0.12 * sin(c * 2.0), cos(c)));
-	vec3 rumo = normalize(vec3(cos(c), 0.1, -sin(c)));
-	vec3 rel = d - cabeca;
-	float atras = clamp(-dot(rel, rumo), 0.0, 0.18);
-	float cauda = smoothstep(0.002 + atras * 0.09, 0.0, length(rel + rumo * atras)) * pow(1.0 - atras / 0.18, 2.0);
-	cor += vec3(0.35, 0.6, 0.8) * cauda * 0.7 + vec3(1.0) * smoothstep(0.005, 0.0, length(rel));
-
-	// pequenos satélites a piscar
-	for (int s = 0; s < 3; s++) {
-		float v = TIME * (0.03 + float(s) * 0.012) + float(s) * 2.1;
-		vec3 p = normalize(vec3(sin(v), 0.35 + float(s) * 0.25, cos(v)));
-		cor += vec3(1.0, 0.75, 0.5) * smoothstep(0.0028, 0.0, length(d - p)) * step(0.5, fract(TIME * 0.8 + float(s) * 0.33));
-	}
-
-	// uma lua em órbita de um dos planetas
-	float o = TIME * 0.09;
-	cor = planeta(cor, d, vec3(-0.5 + cos(o) * 0.1, 0.45 + sin(o) * 0.035, -0.75), 0.011, vec3(0.18, 0.18, 0.22), vec3(0.3, 0.3, 0.36), 0.0);
 	COLOR = cor;
 }
 """

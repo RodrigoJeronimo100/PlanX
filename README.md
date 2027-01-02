@@ -1,7 +1,7 @@
-# 🌌 OutSight
+# OutSight
 
 <p align="center">
-  <img src="Logotipo%20OutSight.jpeg" width="160" alt="OutSight Logo"/>
+  <img src="Logotipo%20OutSight.jpeg" width="100%" alt="OutSight — atmospheric game scenery"/>
 </p>
 
 <h3 align="center">Beyond what the eyes can see.</h3>
@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Status-In_Development-orange?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Status-In_Development-orange?style=flat-square" alt="In development"/>
 </p>
 
 ---
 
-## ✨ About the Game
+## About the Game
 
 **OutSight** is an atmospheric 3D first-person exploration game focused on immersion, environmental storytelling and mysterious surroundings.
 
@@ -26,7 +26,7 @@ With atmospheric lighting, environmental details and interactive elements, OutSi
 
 > Sometimes, what you cannot see is more important than what stands right in front of you.
 
-## 🌠 Features
+## Features
 
 - **First-Person Exploration** — Explore the world through an immersive first-person perspective.
 - **Atmospheric Environments** — Discover landscapes shaped by distinctive lighting and visual details.
@@ -35,7 +35,7 @@ With atmospheric lighting, environmental details and interactive elements, OutSi
 - **Magical Details** — Mysterious structures, glowing objects and atmospheric lighting help shape the game's identity.
 - **Immersive Movement** — Smooth movement, sprinting and camera effects designed to enhance exploration.
 
-## 🎮 Controls
+## Controls
 
 | Key | Action |
 |:---:|---|
@@ -45,7 +45,7 @@ With atmospheric lighting, environmental details and interactive elements, OutSi
 | `E` | Interact / Open Door |
 | `ESC` | Release Mouse |
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Installation
 
@@ -59,7 +59,7 @@ With atmospheric lighting, environmental details and interactive elements, OutSi
 3. Import the project by selecting the `project.godot` file.
 4. Run the main scene.
 
-## 🗺️ Development
+## Development
 
 OutSight is currently under active development.
 
@@ -73,23 +73,16 @@ The project is evolving with a focus on:
 
 New features, improvements and discoveries will be added as development progresses.
 
-## 📸 Screenshots
+## Screenshots
 
 *Screenshots and gameplay previews coming soon.*
 
-## 👨‍💻 Developer
+## Developer
 
 Developed by **[Rodrigo Jerónimo](https://github.com/RodrigoJeronimo100)**.
 
 ---
 
 <p align="center">
-  <img src="Logotipo%20OutSight.jpeg" width="72" alt="OutSight Logo"/>
-  <br/>
-  <b>OUTSIGHT</b><br/>
   <i>Look beyond the obvious.</i>
-</p>
-
-<p align="center">
-  ⭐ If you find the project interesting, consider giving it a star!
 </p>

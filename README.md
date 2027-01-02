@@ -66,15 +66,9 @@ The village is planned as the place to prepare between journeys, with different 
 
 The village should make the world feel connected and alive, giving the player reasons to explore beyond the planetarium.
 
-## Daily Needs and Rest
+## Rest and Sleep
 
-The player is planned to have three basic needs:
-
-- **Hunger**
-- **Thirst**
-- **Sleep**
-
-Food and drinks from the village can help manage hunger and thirst. To rest, the player can use a bed in the planetarium or settle down on a sofa.
+The player can rest in the planetarium, using a bed or settling down on a sofa.
 
 Sleep may involve small, story-related minigames. Rather than being a simple timer, resting could become another way to learn about the character and the mysteries surrounding the world.
 

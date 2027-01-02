@@ -17,6 +17,8 @@ func _run():
 	decorar(get_scene())
 
 func caminho_x(z: float) -> float:
+	if z > 0.0:
+		return sin(z * 0.032) * 8.0 * smoothstep(0.0, 50.0, z)
 	return sin(z * 0.08) * 5.0 * smoothstep(0.0, 15.0, -z) * (1.0 - smoothstep(60.0, 85.0, -z))
 
 func chao(x: float, z: float) -> float:
@@ -33,6 +35,9 @@ func decorar(cena: Node):
 	DirAccess.make_dir_recursive_absolute("res://gerado")
 	rugosidade()
 	repintar()
+	preparar_trilhos()
+	moldar_terreno()
+	prolongar_terreno()
 	calcada()
 	candeeiros()
 	var antiga = raiz.get_node_or_null("Vegetacao")
@@ -42,6 +47,7 @@ func decorar(cena: Node):
 	arvores()
 	relva()
 	flores()
+	lago()
 	arbustos()
 	rochas()
 	observatorio()
@@ -219,7 +225,7 @@ func calcada():
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var perfil := [[-1.25, -0.4], [-1.2, 0.0], [-0.6, 0.0], [0.0, 0.0], [0.6, 0.0], [1.2, 0.0], [1.25, -0.4]]
-	var z := 0.0
+	var z := FIM_ESTRADA
 	var fim := PLANETARIO.y + 7.1
 	var antes := []
 	var andado := 0.0
@@ -254,8 +260,8 @@ func calcada():
 	var listas := [[], [], []]
 	for d: float in [-1.36, 1.36]:
 		var s := 0.0
-		var ultimo := Vector2(caminho_x(0.0) + d, 0.0)
-		var pz := 0.0
+		var ultimo := Vector2(caminho_x(FIM_ESTRADA) + d, FIM_ESTRADA)
+		var pz := FIM_ESTRADA
 		while pz > PLANETARIO.y + 8.2:
 			pz -= 0.02
 			var aqui := Vector2(caminho_x(pz), pz) + lado_do_caminho(pz) * d
@@ -266,24 +272,27 @@ func calcada():
 				var base := Basis(Vector3.UP, atan2(frente.x, frente.y) + sorte.randf_range(-0.04, 0.04))
 				base = base.scaled_local(Vector3(1, sorte.randf_range(0.85, 1.15), 1))
 				var meio_z := pz + 0.28
-				listas[sorte.randi() % 3].append(Transform3D(base, Vector3(meio.x, altura_caminho(meio_z) - 0.02, meio_z + lado_do_caminho(meio_z).y * d)))
+				listas[0 if sorte.randf() < 0.18 else 1 + sorte.randi() % 2].append(Transform3D(base, Vector3(meio.x, altura_caminho(meio_z) - 0.02, meio_z + lado_do_caminho(meio_z).y * d)))
 				s = 0.0
 				ultimo = aqui
 			elif s == 0.0:
 				ultimo = aqui
 			else:
 				s -= aqui.distance_to(ultimo)
-	var pilarete := guardar(pedra_redonda(Vector3(0.5, 0.74, 0.62), pedra, 63), "pilarete")
+	var pilarete := guardar(pedra_redonda(Vector3(0.5, 0.74, 0.62), pedra_pintada("pilar", "746a90", "524870", 0.05, 0.6, 49), 63), "pilarete")
 	for d: float in [-1.56, 1.56]:
 		var remate := MeshInstance3D.new()
 		remate.name = "Pilarete"
 		remate.mesh = pilarete
 		remate.position = Vector3(d, altura_caminho(PLANETARIO.y + 7.6) + 0.1, PLANETARIO.y + 7.6)
 		juntar(pai, remate)
+	var lisas := [pedra, pedra_pintada("mureta_granito", "716a8e", "4e4870", 0.07, 0.4, 47), pedra_pintada("mureta_xisto", "5b5a7e", "40385c", 0.02, 1.0, 48)]
+	lisas[1].vertex_color_use_as_albedo = false
+	lisas[2].vertex_color_use_as_albedo = false
 	for f in 3:
 		var varias := MultiMesh.new()
 		varias.transform_format = MultiMesh.TRANSFORM_3D
-		varias.mesh = guardar(pedra_redonda(Vector3(0.3, 0.38, 0.55), pedra, 60 + f), "mureta_%d" % f)
+		varias.mesh = guardar(pedra_redonda(Vector3(0.3, 0.38, 0.55), lisas[f], 60 + f), "mureta_%d" % f)
 		varias.instance_count = listas[f].size()
 		for i in listas[f].size():
 			varias.set_instance_transform(i, listas[f][i])
@@ -335,9 +344,9 @@ func rochas():
 	for i in 10:
 		modelos.append(guardar(rochedo(mats[i % 3], 40 + i, i % 4), "rocha_%d" % i))
 	var total := 0
-	for monte in 80:
-		var z := sorte.randf_range(-140.0, 25.0)
-		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(3.5, 45.0)
+	for monte in 340:
+		var z := sorte.randf_range(-200.0, 530.0)
+		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(3.5, 75.0)
 		var grande := sorte.randf_range(0.25, 1.6)
 		# uma pedra maior com algumas pequenas à volta
 		for i in sorte.randi_range(1, 4):
@@ -467,9 +476,9 @@ func arbustos():
 		malha.surface_set_material(0, folhagem)
 		modelos.append(guardar(malha, "arbusto_%d" % i))
 	var total := 0
-	while total < 220:
-		var z := sorte.randf_range(-130.0, 22.0)
-		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(2.6, 30.0)
+	while total < 850:
+		var z := sorte.randf_range(-190.0, 530.0)
+		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(2.6, 55.0)
 		if not sitio_livre(x, z, 2.5) or Vector2(x, z).length() < 4.0:
 			continue
 		if troncos.any(func(a): return a.distance_to(Vector2(x, z)) < 1.6):
@@ -481,6 +490,7 @@ func arbustos():
 		no.position = Vector3(x, chao(x, z), z)
 		no.rotation.y = sorte.randf() * TAU
 		no.scale = Vector3.ONE * sorte.randf_range(0.6, 1.3)
+		no.visibility_range_end = 120.0
 		juntar(pai, no)
 
 # ---------- Candeeiros ----------
@@ -567,8 +577,8 @@ func candeeiros():
 	var ponta := cone(0.07, 0.0, 0.14, ferro)
 	var fio := tubo([Vector3(0, 0.38, 0), Vector3(0, 0.52, 0)], 0.015, ferro)
 
-	for i in 7:
-		var z := -4.0 - i * 11.0
+	for i in 40:
+		var z := -4.0 - i * 11.0 if i < 7 else 12.0 + (i - 7) * 15.5
 		var lado := -1.9 if i % 2 == 0 else 1.9
 		var x := caminho_x(z) + lado
 		var poste := Node3D.new()
@@ -595,6 +605,9 @@ func candeeiros():
 		luz.light_color = Color("ff9b4a")
 		luz.light_energy = 3.2
 		luz.omni_range = 10.0
+		luz.distance_fade_enabled = true
+		luz.distance_fade_begin = 55.0
+		luz.distance_fade_length = 20.0
 		juntar(caixa, luz)
 		colisao(poste, 0.08, 4.0)
 
@@ -611,6 +624,10 @@ func colisao(pai: Node, raio: float, alt: float):
 
 # ---------- Sítios livres ----------
 func sitio_livre(x: float, z: float, margem: float) -> bool:
+	if dentro_do_lago(x, z, minf(margem, 5.0)):
+		return false
+	if longe_do_trilho(x, z) < minf(margem - 0.6, 3.0):
+		return false
 	return absf(x - caminho_x(z)) > margem and Vector2(x, z).distance_to(PLANETARIO) > RAIO_CASA + 1.0
 
 # ---------- Relva alta que ondula ----------
@@ -670,10 +687,22 @@ func relva():
 
 	# dividida em quadrados, para o Godot só desenhar o que está perto
 	var quadrados := {}
-	for i in 42000:
-		var z := sorte.randf_range(-125.0, 20.0)
+	var ao_longo := amostras_lago + amostras_flores
+	for i in 190000:
+		var z := sorte.randf_range(-150.0, 20.0)
 		var x := caminho_x(z) + sorte.randf_range(-32.0, 32.0)
+		if i >= 58000:
+			z = sorte.randf_range(-170.0, 530.0)
+			x = caminho_x(z) + sorte.randf_range(-42.0, 42.0)
+		elif i >= 42000:
+			var p: Vector2 = ao_longo[sorte.randi() % ao_longo.size()]
+			if i >= 55000:
+				p = margem_em(sorte.randf() * TAU, sorte.randf_range(1.0, 14.0))
+			x = p.x + sorte.randf_range(-9.0, 9.0)
+			z = p.y + sorte.randf_range(-9.0, 9.0)
 		if not sitio_livre(x, z, 1.75):
+			continue
+		if longe_do_trilho(x, z) < 1.4 and sorte.randf() < 0.9:
 			continue
 		if troncos.any(func(t): return absf(t.x - x) < 1.1 and absf(t.y - z) < 1.1):
 			continue
@@ -786,9 +815,9 @@ func ramo(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float):
 			st.add_vertex(p[0] + p[1] * p[2])
 
 func copa(st: SurfaceTool, centro: Vector3, raio: float, cor: Color):
-	for i in int(raio * 110):
+	for i in int(raio * 180):
 		var dir := Vector3(sorte.randfn(), sorte.randfn(), sorte.randfn()).normalized()
-		var p := centro + dir * raio * sorte.randf_range(0.55, 1.0) * Vector3(1, 0.75, 1)
+		var p := centro + dir * raio * sorte.randf_range(0.05, 1.0) * Vector3(1, 0.8, 1)
 		var frente := (dir + Vector3(sorte.randfn(), sorte.randfn(), sorte.randfn()) * 0.5).normalized()
 		var u := frente.cross(Vector3.UP).normalized().rotated(frente, sorte.randf() * TAU)
 		var v := frente.cross(u)
@@ -824,14 +853,18 @@ func arvore(cor: Color, casca: Material, folhagem: Material) -> ArrayMesh:
 	ramo(tronco, Vector3(0, 0.35, 0), meio, 0.25 * grossa, 0.18 * grossa)
 	ramo(tronco, meio, topo, 0.18 * grossa, 0.08)
 	copa(folhas, topo + Vector3(0, 0.5, 0), sorte.randf_range(1.0, 1.7), cor)
-	var ramos := sorte.randi_range(2, 6)
+	# massa central que liga os ramos à copa
+	copa(folhas, meio.lerp(topo, 0.75), 0.9, cor)
+	var ramos := sorte.randi_range(4, 6)
 	for i in ramos:
 		var ang := TAU * i / ramos + sorte.randf_range(-0.6, 0.6)
 		var saida := meio.lerp(topo, sorte.randf_range(0.0, 0.75))
 		var comp := sorte.randf_range(0.8, 1.9)
 		var ponta := saida + Vector3(cos(ang) * comp, sorte.randf_range(0.2, 1.2), sin(ang) * comp)
 		ramo(tronco, saida, ponta, 0.11 * grossa, 0.045)
-		copa(folhas, ponta + Vector3(0, 0.2, 0), sorte.randf_range(0.65, 1.2), cor)
+		ramo(tronco, ponta, ponta + Vector3(0, 0.4, 0), 0.045, 0.02)
+		copa(folhas, ponta + Vector3(0, 0.2, 0), sorte.randf_range(0.75, 1.15), cor)
+		copa(folhas, ponta.lerp(meio.lerp(topo, 0.75), 0.5) + Vector3(0, 0.15, 0), 0.65, cor)
 	var malha := tronco.commit()
 	folhas.commit(malha)
 	malha.surface_set_material(0, casca)
@@ -857,10 +890,20 @@ func arvores():
 	troncos.clear()
 	var postas := []
 	var tentativas := 0
-	while postas.size() < 120 and tentativas < 4000:
+	var junto := amostras_lago + amostras_flores
+	while postas.size() < 850 and tentativas < 30000:
 		tentativas += 1
 		var z := sorte.randf_range(-140.0, 25.0)
 		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(6.0, 45.0)
+		if postas.size() >= 120:
+			var s: Vector2 = junto[sorte.randi() % junto.size()]
+			x = s.x + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(3.0, 22.0)
+			z = s.y + sorte.randf_range(-14.0, 14.0)
+		if postas.size() >= 240:
+			z = sorte.randf_range(-220.0, 540.0)
+			x = caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(6.0, 95.0)
+		if longe_do_trilho(x, z) < 5.0:
+			continue
 		var p := Vector2(x, z)
 		if not sitio_livre(x, z, 5.5) or p.distance_to(PLANETARIO) < RAIO_CASA + 9.0 or (absf(x - caminho_x(z)) < 11.0 and z < -68.0 and z > PLANETARIO.y) or p.length() < 7.0:
 			continue
@@ -874,6 +917,7 @@ func arvores():
 		no.position = Vector3(x, chao(x, z), z)
 		no.rotation.y = sorte.randf() * TAU
 		no.scale = Vector3.ONE * sorte.randf_range(0.9, 1.5)
+		no.visibility_range_end = 190.0
 		juntar(pai, no)
 		colisao(no, 0.3, 2.5)
 
@@ -1133,9 +1177,9 @@ func flores():
 	mat.shader = shader
 	var cores := [Color("8f5fd6"), Color("4f78d8"), Color("d06aa8"), Color("d9d2ff")]
 	var listas := [[], [], [], []]
-	for monte in 130:
-		var z := sorte.randf_range(-105.0, 18.0)
-		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(2.0, 14.0)
+	for monte in 620:
+		var z := sorte.randf_range(-180.0, 520.0)
+		var x := caminho_x(z) + (1.0 if sorte.randf() < 0.5 else -1.0) * sorte.randf_range(2.0, 22.0)
 		var qual := sorte.randi() % 4
 		for i in sorte.randi_range(3, 9):
 			var px := x + sorte.randfn(0.0, 0.5)
@@ -1145,6 +1189,7 @@ func flores():
 			var esc := sorte.randf_range(0.75, 1.35)
 			var base := Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * esc)
 			listas[qual].append(Transform3D(base, Vector3(px, chao(px, pz), pz)))
+	flores_do_trilho(listas)
 	for f in 4:
 		var varias := MultiMesh.new()
 		varias.transform_format = MultiMesh.TRANSFORM_3D
@@ -1524,11 +1569,11 @@ func lajes_soltas(pai: Node3D):
 		pedra_pintada("laje_a", "6d628a", "4d456a", 0.04, 0.8, 201),
 		pedra_pintada("laje_b", "83708a", "5c4a68", 0.02, 0.3, 211),
 		pedra_pintada("laje_c", "5a6486", "3e4a66", 0.1, 0.5, 221),
-		pedra_pintada("laje_d", "746a80", "3f5c58", 0.02, 1.0, 231)]
+		pedra_pintada("laje_d", "746a80", "55486a", 0.02, 1.0, 231)]
 	var listas := []
 	for i in 12:
 		listas.append([])
-	var z := 0.0
+	var z := FIM_ESTRADA
 	var fim := PLANETARIO.y + 7.15
 	while z > fim + 0.1:
 		var fundo := minf(sorte.randf_range(0.42, 0.72), z - fim)
@@ -1562,6 +1607,7 @@ func lajes_soltas(pai: Node3D):
 		no.name = "Laje%d" % (i + 1)
 		no.multimesh = guardar(varias, "lajes_%d" % i)
 		juntar(pai, no)
+	passadeira_de_tras(pai, mats)
 
 # ---------- Madeira da porta, gasta pelo tempo ----------
 func madeira_velha() -> StandardMaterial3D:
@@ -1663,3 +1709,335 @@ void fragment() {
 	ALBEDO = cor * (0.25 + 0.75 * margem);
 }
 """
+
+
+# ---------- Trilhos de terra e lago ----------
+const LAGO := Vector2(-222, -104)
+const RAIO_LAGO := 14.0
+const NIVEL_LAGO := 11.0
+const TRILHO_LAGO := [Vector2(-3, -30), Vector2(-34, -46), Vector2(-62, -22), Vector2(-96, -50), Vector2(-126, -30), Vector2(-152, -66), Vector2(-182, -58), Vector2(-194, -90), Vector2(-207, -97)]
+const TRILHO_FLORES := [Vector2(-1.5, -90), Vector2(-8, -93), Vector2(-12, -101), Vector2(-9, -114), Vector2(4, -127), Vector2(-7, -143), Vector2(6, -160), Vector2(0, -180)]
+
+var pontos_trilho := {} # grelha de 4 m para procurar depressa
+var amostras_lago := []
+var amostras_flores := []
+
+func amostrar(pontos: Array) -> Array:
+	var res := []
+	for i in pontos.size() - 1:
+		var a: Vector2 = pontos[maxi(i - 1, 0)]
+		var b: Vector2 = pontos[i]
+		var c: Vector2 = pontos[i + 1]
+		var d: Vector2 = pontos[mini(i + 2, pontos.size() - 1)]
+		var n := int(b.distance_to(c))
+		for k in n:
+			res.append(b.cubic_interpolate(c, a, d, float(k) / n))
+	return res
+
+func preparar_trilhos():
+	pontos_trilho.clear()
+	amostras_lago = amostrar(TRILHO_LAGO)
+	amostras_flores = amostrar(TRILHO_FLORES)
+	for p: Vector2 in amostras_lago + amostras_flores:
+		var c := Vector2i(floori(p.x / 4.0), floori(p.y / 4.0))
+		if not pontos_trilho.has(c):
+			pontos_trilho[c] = []
+		pontos_trilho[c].append(p)
+
+func longe_do_trilho(x: float, z: float) -> float:
+	var melhor := 99.0
+	var c := Vector2i(floori(x / 4.0), floori(z / 4.0))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for p: Vector2 in pontos_trilho.get(c + Vector2i(i, j), []):
+				melhor = minf(melhor, p.distance_to(Vector2(x, z)))
+	return melhor
+
+func moldar_terreno():
+	# cova do lago
+	var ruido := ruido_terreno()
+	for ix in range(-44, 45):
+		for iz in range(-44, 45):
+			var p := Vector3(LAGO.x + ix, 0, LAGO.y + iz)
+			var v := Vector2(ix, iz)
+			var d := v.length() - (raio_lago(v.angle()) - RAIO_LAGO)
+			var h := altura_natural(p.x, p.z, ruido)
+			if d <= RAIO_LAGO + 2.0:
+				h = NIVEL_LAGO + 0.2 - 1.8 * (1.0 - smoothstep(RAIO_LAGO - 5.0, RAIO_LAGO + 1.0, d))
+			else:
+				h = lerpf(NIVEL_LAGO + 0.2, h, smoothstep(RAIO_LAGO + 2.0, 32.0, d))
+			terreno.data.set_height(p, h)
+	# terra batida, quase impercetível
+	for p: Vector2 in amostras_lago + amostras_flores:
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				var q := Vector3(p.x + i, 0, p.y + j)
+				var cor := Color("2f4a3c").lerp(Color("5a4650"), 0.65 if i == 0 and j == 0 else 0.25)
+				cor.a = 0.5
+				terreno.data.set_color(q, cor)
+	terreno.data.update_maps()
+	terreno.data.save_directory(terreno.data_directory)
+
+const SHADER_AGUA := """
+shader_type spatial;
+render_mode cull_disabled, specular_schlick_ggx;
+varying vec3 mundo;
+void vertex() { mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 p = mundo.xz;
+	float a = sin(p.x * 1.3 + TIME * 0.7 + sin(p.y * 0.9)) + sin(p.y * 1.7 - TIME * 0.5 + sin(p.x * 0.6));
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(cos(p.x * 1.3 + TIME * 0.7) * 0.07, 0.0, cos(p.y * 1.7 - TIME * 0.5) * 0.07, 0.0)).xyz);
+	ALBEDO = vec3(0.03, 0.09, 0.16);
+	// reflexos de estrelas
+	vec2 c = floor(p * 2.0);
+	float estrela = step(0.975, h(c)) * smoothstep(0.16, 0.02, length(fract(p * 2.0) - 0.5));
+	EMISSION = vec3(0.5, 0.6, 0.9) * estrela * (0.6 + 0.4 * sin(TIME + h(c) * 40.0)) + vec3(0.04, 0.07, 0.16) * smoothstep(0.9, 2.0, a) + vec3(0.006, 0.014, 0.034);
+	ROUGHNESS = 0.08;
+	METALLIC = 0.3;
+	ALPHA = 0.9;
+}
+"""
+
+func nenufar(mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(1, 18):
+		for v in [Vector3.ZERO, Vector3(cos(TAU * i / 20.0), 0, sin(TAU * i / 20.0)), Vector3(cos(TAU * (i + 1) / 20.0), 0, sin(TAU * (i + 1) / 20.0))]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	var malha := st.commit()
+	malha.surface_set_material(0, mat)
+	return malha
+
+func cana(pai: Node, pe: Vector3, ponta: Vector3, madeira: Material, ferro: Material):
+	var meio := pe.lerp(ponta, 0.55) + Vector3(0, 0.08, 0)
+	forma(pai, tubo([pe, pe.lerp(ponta, 0.18)], 0.035, madeira), madeira, Vector3.ZERO)
+	forma(pai, tubo([pe.lerp(ponta, 0.18), meio, ponta], 0.02, madeira), madeira, Vector3.ZERO)
+	forma(pai, cilindro(0.07, 0.07, 0.06), ferro, pe.lerp(ponta, 0.2) + Vector3(0, -0.07, 0)).rotation.x = PI / 2.0
+
+func lago():
+	var pai := grupo("Lago")
+	var shader := Shader.new()
+	shader.code = SHADER_AGUA
+	var agua := ShaderMaterial.new()
+	agua.shader = shader
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 96:
+		for v in [LAGO, margem_em(TAU * i / 96.0, 1.2), margem_em(TAU * (i + 1) / 96.0, 1.2)]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(v.x, NIVEL_LAGO, v.y))
+	forma(pai, guardar(st.commit(), "agua"), agua, Vector3.ZERO, "Agua")
+
+	var verde := material("1f5a4a")
+	verde.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var folha := guardar(nenufar(verde), "nenufar")
+	var petala := brilhante("c678c0", 0.35)
+	for i in 34:
+		var a := sorte.randf() * TAU
+		var r := sorte.randf_range(3.0, raio_lago(a) - 1.2)
+		var pos := Vector3(LAGO.x + cos(a) * r, NIVEL_LAGO + 0.03, LAGO.y + sin(a) * r)
+		var no := forma(pai, folha, verde, pos)
+		no.scale = Vector3.ONE * sorte.randf_range(0.25, 0.7)
+		no.rotation.y = sorte.randf() * TAU
+		if i % 5 == 0:
+			for k in 6:
+				var ang := TAU * k / 6.0
+				var p := forma(pai, cilindro(0.0, 0.07, 0.22, 6), petala, pos + Vector3(cos(ang) * 0.09, 0.1, sin(ang) * 0.09))
+				p.rotation = Vector3(sin(ang) * 0.7, 0, -cos(ang) * 0.7)
+			bola(pai, 0.06, brilhante("ffc45e", 1.0), pos + Vector3(0, 0.1, 0))
+	# pedras na margem
+	var pedra := pedra_pintada("margem", "5c5878", "27584c", 0.02, 0.6, 501)
+	pedra.vertex_color_use_as_albedo = false
+	var margem := guardar(pedra_redonda(Vector3(1.4, 0.7, 1.0), pedra, 120), "pedra_margem")
+	var para_o_trilho: Vector2 = (TRILHO_LAGO[-1] - LAGO).normalized()
+	for i in 46:
+		var a := TAU * i / 46.0
+		if Vector2(cos(a), sin(a)).dot(para_o_trilho) > 0.96:
+			continue
+		var r := raio_lago(a) + sorte.randf_range(-0.2, 0.9)
+		var no := forma(pai, margem, pedra, Vector3(LAGO.x + cos(a) * r, NIVEL_LAGO + 0.05, LAGO.y + sin(a) * r))
+		no.scale = Vector3.ONE * sorte.randf_range(0.4, 1.1)
+		no.rotation.y = sorte.randf() * TAU
+	# parede invisível: não se entra na água
+	var corpo := StaticBody3D.new()
+	juntar(pai, corpo)
+	for i in 64:
+		var p0 := margem_em(TAU * i / 64.0, -0.1)
+		var p1 := margem_em(TAU * (i + 1) / 64.0, -0.1)
+		var meio := (p0 + p1) * 0.5
+		var f := CollisionShape3D.new()
+		var caixa_c := BoxShape3D.new()
+		caixa_c.size = Vector3(p0.distance_to(p1) + 0.4, 4.0, 0.4)
+		f.shape = caixa_c
+		f.position = Vector3(meio.x, NIVEL_LAGO + 1.5, meio.y)
+		f.rotation.y = -(p1 - p0).angle()
+		juntar(corpo, f)
+	pesqueiro(pai, para_o_trilho)
+
+func pesqueiro(pai: Node3D, dir: Vector2):
+	var spot := Node3D.new()
+	spot.name = "Pesca"
+	var borda := margem_em(dir.angle(), 0.0)
+	spot.position = Vector3(borda.x, NIVEL_LAGO + 0.22, borda.y)
+	spot.rotation.y = atan2(dir.x, dir.y) # +Z aponta para terra, -Z para a água
+	juntar(pai, spot)
+	var madeira := madeira_escura("cais", "7a4e34")
+	madeira.uv1_triplanar = true
+	var ferro := material("34303f")
+	ferro.metallic = 0.7
+	var cortica := material("a8794f")
+	for i in 11:
+		var t := caixa(spot, Vector3(3.4, 0.1, 0.36), madeira, Vector3(0, sorte.randf_range(-0.01, 0.01), -1.6 + i * 0.4))
+		t.rotation.y = sorte.randf_range(-0.03, 0.03)
+	for x in [-1.6, 1.6]:
+		for z in [-1.6, 0.4, 2.3]:
+			forma(spot, cilindro(0.11, 0.13, 1.8), madeira, Vector3(x, -0.6, z))
+	# balde com duas canas lá dentro
+	var balde := cilindro(0.34, 0.26, 0.55)
+	balde.cap_top = false
+	var zinco := material("6b7590")
+	zinco.metallic = 0.6
+	zinco.roughness = 0.4
+	zinco.cull_mode = BaseMaterial3D.CULL_DISABLED
+	forma(spot, balde, zinco, Vector3(1.0, 0.33, 0.6))
+	var aro := TorusMesh.new()
+	aro.inner_radius = 0.32
+	aro.outer_radius = 0.37
+	forma(spot, aro, ferro, Vector3(1.0, 0.6, 0.6))
+	cana(spot, Vector3(0.92, 0.12, 0.62), Vector3(0.4, 2.5, 0.2), cortica, ferro)
+	cana(spot, Vector3(1.08, 0.12, 0.56), Vector3(1.8, 2.35, 0.1), cortica, ferro)
+	# banco e lanterna
+	forma(spot, cilindro(0.3, 0.3, 0.1), madeira, Vector3(-0.9, 0.5, 0.5))
+	for a in 3:
+		forma(spot, cilindro(0.045, 0.06, 0.45), madeira, Vector3(-0.9 + cos(a * 2.09) * 0.18, 0.25, 0.5 + sin(a * 2.09) * 0.18))
+	caixa(spot, Vector3(0.22, 0.34, 0.22), brilhante("ff9a35", 1.5), Vector3(-1.4, 0.24, -0.9))
+	forma(spot, cilindro(0.02, 0.22, 0.14, 4), ferro, Vector3(-1.4, 0.48, -0.9))
+	candeia(spot, Vector3(-1.4, 0.7, -0.9), 2.2, 9.0)
+	# cana apoiada, com a linha na água
+	forma(spot, tubo([Vector3(-0.2, 0.05, -1.35), Vector3(-0.2, 0.6, -1.5)], 0.03, madeira), madeira, Vector3.ZERO)
+	cana(spot, Vector3(0.0, 0.12, -0.4), Vector3(-0.5, 1.35, -3.3), cortica, ferro)
+	var ponta := Node3D.new()
+	ponta.name = "Ponta"
+	ponta.position = Vector3(-0.5, 1.35, -3.3)
+	juntar(spot, ponta)
+	var boia := Node3D.new()
+	boia.name = "Boia"
+	boia.position = Vector3(-0.8, -0.2, -5.4)
+	juntar(spot, boia)
+	bola(boia, 0.09, brilhante("ff5a4a", 0.8), Vector3.ZERO)
+	bola(boia, 0.055, brilhante("f0e8ff", 0.6), Vector3(0, 0.09, 0))
+	var linha := MeshInstance3D.new()
+	linha.name = "Linha"
+	var fio := material("b8b4d0")
+	fio.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	linha.material_override = fio
+	juntar(spot, linha)
+	spot.set_script(load("res://pesca.gd"))
+
+# ---------- Vegetação ao longo dos trilhos ----------
+func flores_do_trilho(listas: Array):
+	for i in range(0, amostras_flores.size()):
+		var p: Vector2 = amostras_flores[i]
+		var q: Vector2 = amostras_flores[mini(i + 1, amostras_flores.size() - 1)]
+		var lado := (q - p).orthogonal().normalized()
+		for s: float in [-1.0, 1.0]:
+			for k in 2:
+				var f := p + lado * s * sorte.randf_range(0.6, 1.7) + Vector2(sorte.randfn(0.0, 0.25), sorte.randfn(0.0, 0.25))
+				if f.distance_to(PLANETARIO) < RAIO_CASA + 1.5:
+					continue
+				var base := Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * sorte.randf_range(0.7, 1.2))
+				listas[sorte.randi() % 4].append(Transform3D(base, Vector3(f.x, chao(f.x, f.y), f.y)))
+
+
+# ---------- Forma irregular do lago ----------
+func raio_lago(a: float) -> float:
+	return RAIO_LAGO * (1.0 + 0.28 * sin(2.0 * a + 1.0) + 0.17 * sin(3.0 * a + 4.0) + 0.07 * sin(5.0 * a))
+
+func margem_em(a: float, extra: float) -> Vector2:
+	return LAGO + Vector2(cos(a), sin(a)) * (raio_lago(a) + extra)
+
+func dentro_do_lago(x: float, z: float, folga: float) -> bool:
+	var v := Vector2(x, z) - LAGO
+	return v.length() < raio_lago(v.angle()) + folga
+
+# ---------- Terreno para a estrada comprida ----------
+const FIM_ESTRADA := 520.0
+
+func ruido_terreno() -> FastNoiseLite:
+	var r := FastNoiseLite.new()
+	r.seed = 7
+	r.frequency = 0.018
+	return r
+
+# altura original do terreno (a mesma conta do criar_terreno)
+func altura_natural(x: float, z: float, ruido: FastNoiseLite) -> float:
+	var h := ruido.get_noise_2d(x, z) * 1.2 + 0.3 + 7.0 * smoothstep(12.0, 68.0, -z) * 0.55
+	return h + smoothstep(70.0, 140.0, Vector2(x, z + 40.0).length()) * 8.0
+
+func altura_estrada(x: float, z: float, ruido: FastNoiseLite) -> float:
+	var h := ruido.get_noise_2d(x, z) * 1.2 + 0.3
+	return h + smoothstep(85.0, 160.0, absf(x)) * 8.0 + smoothstep(550.0, 640.0, z) * 12.0
+
+func cor_do_chao(x: float, z: float) -> Color:
+	var cor := Color("2f4a3c").lerp(Color("5a4650"), 0.0 if z > FIM_ESTRADA else 1.0 - smoothstep(1.5, 3.0, absf(x - caminho_x(z))))
+	cor.a = 0.5
+	return cor
+
+func prolongar_terreno():
+	var ruido := ruido_terreno()
+	# parte que já existe: baixa os montes à volta da estrada
+	for z in range(16, 256):
+		var t := smoothstep(16.0, 55.0, float(z))
+		for x in range(-256, 256):
+			var p := Vector3(x, 0, z)
+			terreno.data.set_height(p, lerpf(altura_natural(x, z, ruido), altura_estrada(x, z, ruido), t))
+			if absi(x) < 16:
+				terreno.data.set_color(p, cor_do_chao(x, z))
+	# parte nova
+	var alturas := Image.create(512, 512, false, Image.FORMAT_RF)
+	var cores := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+	for py in 512:
+		for px in 512:
+			var x := float(px - 256)
+			var z := float(py + 256)
+			alturas.set_pixel(px, py, Color(altura_estrada(x, z, ruido), 0, 0))
+			cores.set_pixel(px, py, cor_do_chao(x, z))
+	terreno.data.import_images([alturas, null, cores], Vector3(-256, 0, 256), 0.0, 1.0)
+	terreno.data.update_maps()
+	terreno.data.save_directory(terreno.data_directory)
+
+# ---------- Lajes que continuam para trás do planetário ----------
+func passadeira_de_tras(pai: Node3D, mats: Array):
+	var listas := [[], [], []]
+	var i := 0.0
+	var total := amostras_flores.size()
+	while i < total - 1:
+		var k := int(i)
+		var p: Vector2 = amostras_flores[k]
+		var q: Vector2 = amostras_flores[k + 1]
+		var rumo := atan2(q.x - p.x, q.y - p.y)
+		var gasto := float(k) / total
+		var lado := (q - p).orthogonal().normalized()
+		for s: float in [-0.5, 0.5]:
+			if sorte.randf() < gasto * 0.7:
+				continue # as lajes vão rareando
+			var c := p + lado * (s + sorte.randf_range(-0.15, 0.15))
+			if c.distance_to(PLANETARIO) < RAIO_CASA + 0.8:
+				continue
+			var base := Basis(Vector3.UP, rumo + sorte.randf_range(-0.25, 0.25))
+			base = base.scaled_local(Vector3(sorte.randf_range(0.6, 0.95), 1.0, sorte.randf_range(0.55, 0.85)))
+			listas[sorte.randi() % 3].append(Transform3D(base, Vector3(c.x, chao(c.x, c.y) + 0.03, c.y)))
+		i += 0.85 + gasto * 0.8
+	for f in 3:
+		var varias := MultiMesh.new()
+		varias.transform_format = MultiMesh.TRANSFORM_3D
+		varias.mesh = guardar(forma_laje(mats[f]), "laje_tras_%d" % f)
+		varias.instance_count = listas[f].size()
+		for k in listas[f].size():
+			varias.set_instance_transform(k, listas[f][k])
+		var no := MultiMeshInstance3D.new()
+		no.name = "LajeTras%d" % (f + 1)
+		no.multimesh = guardar(varias, "lajes_tras_%d" % f)
+		juntar(pai, no)

@@ -41,8 +41,6 @@ vec3 estrelas(vec3 d, float escala, float raras) {
 
 // planeta iluminado de lado, com faixas e anel opcional
 vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b, float anel) {
-	float giro = TIME * (0.001 + raio * 0.04);
-	centro.xz = mat2(vec2(cos(giro), sin(giro)), vec2(-sin(giro), cos(giro))) * centro.xz;
 	centro = normalize(centro);
 	if (dot(d, centro) < 0.8) return fundo;
 	vec3 u = normalize(cross(centro, vec3(0.0, 1.0, 0.0)));
@@ -69,8 +67,6 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 
 // planetas exóticos: 0 donut, 1 oval, 2 partido, 3 cristal
 vec3 exotico(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b, int tipo) {
-	float giro = TIME * 0.0025;
-	centro.xz = mat2(vec2(cos(giro), sin(giro)), vec2(-sin(giro), cos(giro))) * centro.xz;
 	centro = normalize(centro);
 	if (dot(d, centro) < 0.9) return fundo;
 	vec3 u = normalize(cross(centro, vec3(0.0, 1.0, 0.0)));
@@ -116,6 +112,19 @@ vec3 exotico(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 	return mix(cor_a, cor_b, faixa) * (0.08 + luz * 0.85) + vec3(0.8, 0.28, 0.06) * brasa;
 }
 
+// cada planeta segue o seu rumo: 0 para a direita, 1 para a esquerda, 2 para cima
+vec3 mover(vec3 c, int rumo, float vel) {
+	c = normalize(c);
+	float a = TIME * vel;
+	if (rumo == 2) {
+		vec3 eixo = normalize(cross(c, vec3(0.0, 1.0, 0.0)));
+		return c * cos(a) + cross(eixo, c) * sin(a);
+	}
+	if (rumo == 0) a = -a;
+	c.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * c.xz;
+	return c;
+}
+
 void sky() {
 	vec3 d = EYEDIR;
 	vec3 cor = vec3(0.0);
@@ -126,19 +135,15 @@ void sky() {
 	cor += estrelas(e, 260.0, 0.985) * 0.5;
 	cor += estrelas(e, 140.0, 0.993) * 1.0;
 
-	cor = planeta(cor, d, vec3(0.6, 0.62, -0.5), 0.035, vec3(0.03, 0.11, 0.15), vec3(0.12, 0.24, 0.23), 0.0);
-	cor = planeta(cor, d, vec3(-0.5, 0.45, -0.75), 0.04, vec3(0.16, 0.06, 0.16), vec3(0.28, 0.17, 0.16), 0.8);
-	cor = planeta(cor, d, vec3(0.75, 0.3, 0.6), 0.045, vec3(0.14, 0.04, 0.03), vec3(0.27, 0.13, 0.06), 0.0);
-	cor = planeta(cor, d, vec3(-0.6, 0.65, 0.45), 0.018, vec3(0.2, 0.2, 0.24), vec3(0.34, 0.34, 0.4), 0.0);
-
-	cor = exotico(cor, d, vec3(0.3, 0.36, -0.86), 0.075, vec3(0.2, 0.07, 0.16), vec3(0.42, 0.22, 0.2), 0);
-	cor = exotico(cor, d, vec3(-0.8, 0.3, -0.52), 0.042, vec3(0.04, 0.13, 0.14), vec3(0.16, 0.3, 0.24), 1);
-	cor = exotico(cor, d, vec3(0.08, 0.68, -0.72), 0.058, vec3(0.1, 0.07, 0.14), vec3(0.26, 0.2, 0.3), 2);
-	cor = exotico(cor, d, vec3(0.88, 0.42, -0.2), 0.052, vec3(0.06, 0.1, 0.24), vec3(0.22, 0.4, 0.55), 3);
-
-	// uma lua em órbita, devagar
-	float o = TIME * 0.05;
-	cor = planeta(cor, d, vec3(-0.5 + cos(o) * 0.1, 0.45 + sin(o) * 0.035, -0.75), 0.011, vec3(0.18, 0.18, 0.22), vec3(0.3, 0.3, 0.36), 0.0);
+	// grandes = perto, pequenos e apagados = muito longe
+	cor = planeta(cor, d, mover(vec3(0.3, 0.2, -0.93), 2, 0.001), 0.007, vec3(0.06, 0.06, 0.09), vec3(0.12, 0.12, 0.16), 0.0);
+	cor = planeta(cor, d, mover(vec3(-0.1, 0.85, -0.3), 0, 0.002), 0.012, vec3(0.02, 0.07, 0.1), vec3(0.07, 0.15, 0.15), 0.0);
+	cor = planeta(cor, d, mover(vec3(-0.5, 0.45, -0.75), 1, 0.005), 0.038, vec3(0.16, 0.06, 0.16), vec3(0.28, 0.17, 0.16), 0.8);
+	cor = planeta(cor, d, mover(vec3(-0.55, 0.22, 0.8), 2, 0.004), 0.05, vec3(0.14, 0.04, 0.03), vec3(0.27, 0.13, 0.06), 0.0);
+	cor = exotico(cor, d, mover(vec3(0.75, 0.3, -0.55), 0, 0.006), 0.085, vec3(0.3, 0.13, 0.2), vec3(0.3, 0.13, 0.2), 0);
+	cor = exotico(cor, d, mover(vec3(-0.92, 0.22, 0.25), 2, 0.005), 0.026, vec3(0.03, 0.09, 0.1), vec3(0.11, 0.2, 0.16), 1);
+	cor = exotico(cor, d, mover(vec3(0.25, 0.55, 0.8), 1, 0.004), 0.062, vec3(0.1, 0.07, 0.14), vec3(0.26, 0.2, 0.3), 2);
+	cor = exotico(cor, d, mover(vec3(0.85, 0.55, 0.35), 2, 0.002), 0.017, vec3(0.03, 0.05, 0.12), vec3(0.11, 0.2, 0.28), 3);
 
 	// uma estrela cadente, só de vez em quando
 	float ciclo = floor(TIME / 25.0);

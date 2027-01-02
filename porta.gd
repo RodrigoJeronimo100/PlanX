@@ -2,12 +2,8 @@ extends Node3D
 
 const INTERIOR := "res://interior.tscn"
 enum {FECHADA, A_ABRIR, ABERTA, A_ENTRAR}
-const CENTRO := Vector3(1.12, 1.6, 0) # centro da folha, a partir da dobradiça
 
 var estado := FECHADA
-var inchar := 0.0
-var tempo := 0.0
-var base_porta: Vector3
 var aviso: Label
 var escuro: ColorRect
 
@@ -16,7 +12,6 @@ var escuro: ColorRect
 @onready var jogador: CharacterBody3D = get_tree().current_scene.get_node("CharacterBody3D")
 
 func _ready():
-	base_porta = porta.position
 	var ecra := CanvasLayer.new()
 	add_child(ecra)
 	escuro = ColorRect.new()
@@ -51,39 +46,12 @@ func abrir():
 	estado = A_ABRIR
 	aviso.text = ""
 	var t := create_tween()
-	# 1) incha, cada vez com mais força
-	t.tween_property(self, "inchar", 1.0, 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 2) rebenta para fora
-	t.tween_callback(estalar)
-
-func estalar():
-	inchar = 0.0
-	porta.scale = Vector3.ONE
-	porta.position = base_porta
-	porta.rotation = Vector3.ZERO
-	var t := create_tween().set_parallel()
-	t.tween_property(porta, "rotation:y", deg_to_rad(-86.0), 0.22).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
-	# ressalto, sem passar para cima das pedras
-	t.chain().tween_property(porta, "rotation:y", deg_to_rad(-76.0), 0.14)
-	t.chain().tween_property(porta, "rotation:y", deg_to_rad(-86.0), 0.18)
-	var camara: Camera3D = jogador.get_node("Camera3D")
-	var abanao := create_tween()
-	for i in 8:
-		var forca := 0.07 * (1.0 - i / 8.0)
-		abanao.tween_property(camara, "h_offset", forca if i % 2 else -forca, 0.04)
-	abanao.tween_property(camara, "h_offset", 0.0, 0.04)
-	estado = ABERTA
+	t.tween_property(porta, "rotation:y", deg_to_rad(-86.0), 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(func(): estado = ABERTA)
 
 func _process(delta):
-	tempo += delta
 	if estado == FECHADA:
 		aviso.text = "[E]  Abrir" if perto_da_porta() else ""
-	elif estado == A_ABRIR:
-		var pulso := 0.6 + 0.4 * sin(tempo * (6.0 + inchar * 18.0))
-		var s := Vector3(1.0 + 0.09 * inchar * pulso, 1.0 + 0.06 * inchar * pulso, 1.0 + 2.6 * inchar * pulso)
-		porta.scale = s
-		porta.position = base_porta - CENTRO * (s - Vector3.ONE)
-		porta.rotation.z = sin(tempo * 47.0) * 0.012 * inchar
 	elif estado == ABERTA:
 		var p := eu()
 		var na_porta := absf(p.x) < 1.1 and p.z < 9.4

@@ -1,7 +1,7 @@
 # 🌌 OutSight
 
 <p align="center">
-  <img src="icon.svg" width="120" alt="OutSight Logo"/>
+  <img src="icon.svg" width="160" alt="OutSight Logo"/>
 </p>
 
 <h3 align="center">Beyond what the eyes can see.</h3>
@@ -11,8 +11,6 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Engine-Godot_4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white" />
-  <img src="https://img.shields.io/badge/Language-GDScript-355570?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Status-In_Development-orange?style=for-the-badge" />
 </p>
 
@@ -31,40 +29,23 @@ With atmospheric lighting, environmental details and interactive elements, OutSi
 ## 🌠 Features
 
 - **First-Person Exploration** — Explore the world through an immersive first-person perspective.
-- **Atmospheric Environments** — Discover carefully designed landscapes with distinctive lighting and colours.
+- **Atmospheric Environments** — Discover landscapes shaped by distinctive lighting and visual details.
 - **Dynamic Environments** — Experience animated environmental elements and ambient visual effects.
 - **Interactive Objects** — Interact with elements of the world and discover what lies beyond.
-- **Environmental Atmosphere** — Warm lanterns, mysterious structures and magical details contribute to the game's identity.
-- **Immersive Movement** — Smooth movement, sprinting and camera movement designed to enhance exploration.
+- **Magical Details** — Mysterious structures, glowing objects and atmospheric lighting help shape the game's identity.
+- **Immersive Movement** — Smooth movement, sprinting and camera effects designed to enhance exploration.
 
 ## 🎮 Controls
 
 | Key | Action |
 |:---:|---|
-| `W` | Move Forward |
-| `A` | Move Left |
-| `S` | Move Backward |
-| `D` | Move Right |
+| `W` `A` `S` `D` | Move |
 | `SHIFT` | Sprint |
 | `MOUSE` | Look Around |
 | `E` | Interact / Open Door |
 | `ESC` | Release Mouse |
 
-## 🛠️ Built With
-
-| Technology | Purpose |
-|---|---|
-| [Godot Engine 4.8](https://godotengine.org/) | Game Engine |
-| GDScript | Gameplay Programming |
-| Terrain3D | 3D Terrain Generation |
-| Jolt Physics | Physics Simulation |
-
 ## 🚀 Getting Started
-
-### Requirements
-
-- Godot Engine 4.8 or later.
-- A computer capable of running Godot's Forward+ renderer.
 
 ### Installation
 
@@ -74,10 +55,9 @@ With atmospheric lighting, environmental details and interactive elements, OutSi
    git clone https://github.com/RodrigoJeronimo100/PlanX.git
    ```
 
-2. Open Godot Engine.
+2. Open the project in the game editor.
 3. Import the project by selecting the `project.godot` file.
-4. Open the project.
-5. Press `F6` or `F5` to run the game.
+4. Run the main scene.
 
 ## 🗺️ Development
 
@@ -104,6 +84,8 @@ Developed by **[Rodrigo Jerónimo](https://github.com/RodrigoJeronimo100)**.
 ---
 
 <p align="center">
+  <img src="icon.svg" width="72" alt="OutSight Logo"/>
+  <br/>
   <b>OUTSIGHT</b><br/>
   <i>Look beyond the obvious.</i>
 </p>
@@ -111,4 +93,3 @@ Developed by **[Rodrigo Jerónimo](https://github.com/RodrigoJeronimo100)**.
 <p align="center">
   ⭐ If you find the project interesting, consider giving it a star!
 </p>
-

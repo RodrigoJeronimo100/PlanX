@@ -67,6 +67,55 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 	return fundo;
 }
 
+// planetas exóticos: 0 donut, 1 oval, 2 partido, 3 cristal
+vec3 exotico(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b, int tipo) {
+	float giro = TIME * 0.0025;
+	centro.xz = mat2(vec2(cos(giro), sin(giro)), vec2(-sin(giro), cos(giro))) * centro.xz;
+	centro = normalize(centro);
+	if (dot(d, centro) < 0.9) return fundo;
+	vec3 u = normalize(cross(centro, vec3(0.0, 1.0, 0.0)));
+	vec3 v = cross(u, centro);
+	vec2 p = mat2(vec2(0.9, 0.43), vec2(-0.43, 0.9)) * (vec2(dot(d, u), dot(d, v)) / raio);
+	vec3 sol = normalize(vec3(-0.6, 0.45, 0.6));
+	vec3 n = vec3(0.0);
+	float brasa = 0.0;
+	float faixa = 0.0;
+	if (tipo == 0) {
+		vec2 q = vec2(p.x, p.y / 0.62);
+		float e = length(q);
+		float t = (e - 0.68) / 0.33;
+		if (abs(t) >= 1.0) return fundo;
+		n = normalize(vec3(q / e * t, sqrt(1.0 - t * t)));
+		faixa = sin(atan(q.y, q.x) * 9.0 + nuvem(vec3(q * 3.0, TIME * 0.05)) * 4.0) * 0.5 + 0.5;
+	} else if (tipo == 1) {
+		vec2 q = vec2(p.x / 1.7, p.y / 0.75);
+		if (length(q) >= 1.0) return fundo;
+		n = vec3(q, sqrt(1.0 - dot(q, q)));
+		faixa = sin(q.y * 14.0 + nuvem(n * 3.0) * 4.0) * 0.5 + 0.5;
+	} else if (tipo == 2) {
+		// duas metades afastadas, com o núcleo em brasa e destroços
+		float fenda = (nuvem(vec3(p.y * 3.0, 0.0, 1.0)) - 0.45) * 0.5;
+		float lado = sign(p.x - fenda);
+		vec2 q = p - vec2(lado * 0.17, lado * 0.07);
+		bool metade = length(q) < 1.0 && (q.x - fenda) * lado > 0.0;
+		if (!metade) {
+			float nucleo = exp(-length(p * vec2(3.5, 1.6)) * 2.0);
+			float pedra = step(0.72, nuvem(vec3(p * 9.0, TIME * 0.08))) * smoothstep(1.7, 0.4, length(p));
+			return fundo + vec3(0.9, 0.3, 0.08) * nucleo + cor_b * pedra * 0.5;
+		}
+		n = vec3(q, sqrt(1.0 - dot(q, q)));
+		brasa = exp(-abs(q.x - fenda) * 14.0);
+		faixa = nuvem(n * 5.0);
+	} else {
+		float m = abs(p.x) / 0.75 + abs(p.y) / 1.35;
+		if (m >= 1.0) return fundo;
+		n = normalize(vec3(sign(p.x) * 0.8, sign(p.y) * 0.5, p.x * p.y > 0.0 ? 0.7 : 0.35));
+		faixa = step(0.5, fract(m * 2.0 - TIME * 0.06));
+	}
+	float luz = smoothstep(-0.15, 0.85, dot(n, sol));
+	return mix(cor_a, cor_b, faixa) * (0.08 + luz * 0.85) + vec3(0.8, 0.28, 0.06) * brasa;
+}
+
 void sky() {
 	vec3 d = EYEDIR;
 	vec3 cor = vec3(0.0);
@@ -81,6 +130,11 @@ void sky() {
 	cor = planeta(cor, d, vec3(-0.5, 0.45, -0.75), 0.04, vec3(0.16, 0.06, 0.16), vec3(0.28, 0.17, 0.16), 0.8);
 	cor = planeta(cor, d, vec3(0.75, 0.3, 0.6), 0.045, vec3(0.14, 0.04, 0.03), vec3(0.27, 0.13, 0.06), 0.0);
 	cor = planeta(cor, d, vec3(-0.6, 0.65, 0.45), 0.018, vec3(0.2, 0.2, 0.24), vec3(0.34, 0.34, 0.4), 0.0);
+
+	cor = exotico(cor, d, vec3(0.3, 0.36, -0.86), 0.075, vec3(0.2, 0.07, 0.16), vec3(0.42, 0.22, 0.2), 0);
+	cor = exotico(cor, d, vec3(-0.8, 0.3, -0.52), 0.042, vec3(0.04, 0.13, 0.14), vec3(0.16, 0.3, 0.24), 1);
+	cor = exotico(cor, d, vec3(0.08, 0.68, -0.72), 0.058, vec3(0.1, 0.07, 0.14), vec3(0.26, 0.2, 0.3), 2);
+	cor = exotico(cor, d, vec3(0.88, 0.42, -0.2), 0.052, vec3(0.06, 0.1, 0.24), vec3(0.22, 0.4, 0.55), 3);
 
 	// uma lua em órbita, devagar
 	float o = TIME * 0.05;

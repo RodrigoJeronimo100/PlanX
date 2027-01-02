@@ -88,7 +88,7 @@ func _process(delta):
 		var p := eu()
 		var na_porta := absf(p.x) < 1.1 and p.z < 9.4
 		# o ecrã escurece à medida que entras no vazio
-		escuro.color.a = clampf((9.4 - p.z) / 1.4, 0.0, 1.0) if na_porta else 0.0
+		escuro.color.a = clampf((8.75 - p.z) / 0.7, 0.0, 1.0) if na_porta else 0.0
 		if na_porta and p.z < 8.05:
 			entrar()
 

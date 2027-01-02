@@ -16,14 +16,6 @@
 
 ---
 
-## The Idea
-
-**OutSight** is a first-person exploration game built around one central place: a quiet planetarium at the end of a cobblestone path.
-
-The world has a dark cozy atmosphere rather than a horror tone. Think deep blacks and purples, warm orange and yellow lights, soft interiors, a medieval village and a sky full of stars. It is a place that feels mysterious, but still inviting — somewhere you want to return to after every adventure.
-
-The planetarium is more than a building. It is the player's home, a place to rest, prepare for the next journey and slowly make their own.
-
 ## The Planetarium
 
 The experience begins outside, on a cobbled path winding through grass and trees towards a castle-like planetarium. The main menu is designed to feel like the game world itself: when the player starts, the transition into gameplay should feel almost invisible.

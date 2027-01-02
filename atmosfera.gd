@@ -41,6 +41,8 @@ vec3 estrelas(vec3 d, float escala, float raras) {
 
 // planeta iluminado de lado, com faixas e anel opcional
 vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b, float anel) {
+	float giro = TIME * (0.001 + raio * 0.04);
+	centro.xz = mat2(vec2(cos(giro), sin(giro)), vec2(-sin(giro), cos(giro))) * centro.xz;
 	centro = normalize(centro);
 	if (dot(d, centro) < 0.8) return fundo;
 	vec3 u = normalize(cross(centro, vec3(0.0, 1.0, 0.0)));
@@ -50,7 +52,7 @@ vec3 planeta(vec3 fundo, vec3 d, vec3 centro, float raio, vec3 cor_a, vec3 cor_b
 	if (r < 1.0) {
 		vec3 n = vec3(p, sqrt(1.0 - r * r));
 		float luz = smoothstep(-0.15, 0.85, dot(n, normalize(vec3(-0.6, 0.45, 0.6))));
-		float faixa = sin(p.y * 11.0 + nuvem(n * 4.0) * 5.0) * 0.5 + 0.5;
+		float faixa = sin(p.y * 11.0 + nuvem(n * 4.0 + vec3(TIME * 0.03, 0.0, 0.0)) * 5.0) * 0.5 + 0.5;
 		fundo = mix(cor_a, cor_b, faixa) * (0.04 + luz * 0.9);
 	}
 	if (anel > 0.0) {
@@ -79,6 +81,10 @@ void sky() {
 	cor = planeta(cor, d, vec3(-0.5, 0.45, -0.75), 0.04, vec3(0.16, 0.06, 0.16), vec3(0.28, 0.17, 0.16), 0.8);
 	cor = planeta(cor, d, vec3(0.75, 0.3, 0.6), 0.045, vec3(0.14, 0.04, 0.03), vec3(0.27, 0.13, 0.06), 0.0);
 	cor = planeta(cor, d, vec3(-0.6, 0.65, 0.45), 0.018, vec3(0.2, 0.2, 0.24), vec3(0.34, 0.34, 0.4), 0.0);
+
+	// uma lua em órbita, devagar
+	float o = TIME * 0.05;
+	cor = planeta(cor, d, vec3(-0.5 + cos(o) * 0.1, 0.45 + sin(o) * 0.035, -0.75), 0.011, vec3(0.18, 0.18, 0.22), vec3(0.3, 0.3, 0.36), 0.0);
 
 	// uma estrela cadente, só de vez em quando
 	float ciclo = floor(TIME / 25.0);

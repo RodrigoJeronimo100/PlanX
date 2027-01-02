@@ -1,7 +1,7 @@
 # 🌌 OutSight
 
 <p align="center">
-  <img src="icon.svg" width="160" alt="OutSight Logo"/>
+  <img src="Logotipo%20OutSight.jpeg" width="160" alt="OutSight Logo"/>
 </p>
 
 <h3 align="center">Beyond what the eyes can see.</h3>
@@ -84,7 +84,7 @@ Developed by **[Rodrigo Jerónimo](https://github.com/RodrigoJeronimo100)**.
 ---
 
 <p align="center">
-  <img src="icon.svg" width="72" alt="OutSight Logo"/>
+  <img src="Logotipo%20OutSight.jpeg" width="72" alt="OutSight Logo"/>
   <br/>
   <b>OUTSIGHT</b><br/>
   <i>Look beyond the obvious.</i>
